@@ -66,3 +66,18 @@ export function fakeHub(data: Record<string, Row[]>, calls: URL[] = []): typeof 
     );
   }) as typeof fetch;
 }
+
+/** 가짜 법령정보센터: 검색은 query → XML, 본문은 MST → JSON. 없으면 빈 목록 */
+export function fakeLaw(search: Record<string, string>, texts: Record<string, string>, calls: URL[] = []): typeof fetch {
+  return (async (input: URL | string) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    const q = url.searchParams;
+    if (url.pathname.endsWith("lawSearch.do")) {
+      const xml = search[q.get("query") ?? ""];
+      return new Response(xml ?? "<?xml version=\"1.0\"?><OrdinSearch><totalCnt>0</totalCnt></OrdinSearch>");
+    }
+    const t = texts[q.get("MST") ?? ""];
+    return new Response(t ?? "{}");
+  }) as typeof fetch;
+}

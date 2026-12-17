@@ -12,6 +12,8 @@ function repoPath(...parts: string[]): string {
 
 export const config = {
   lofinApiKey: process.env.LOFIN365_API_KEY?.trim() || undefined,
+  /** 국가법령정보센터 Open API 인증값(OC). 없으면 조례 도구만 '키 미설정'으로 안내하고 재정 도구는 그대로 동작 */
+  lawOc: process.env.LAW_OC?.trim() || undefined,
   port: Number(process.env.PORT ?? 3000),
   /** 아이콘 등 공개 파일의 기준 주소 */
   publicUrl: (process.env.PUBLIC_URL ?? "https://local-council-mcp.vercel.app").replace(/\/$/, ""),
