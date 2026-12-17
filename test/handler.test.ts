@@ -18,8 +18,9 @@ describe("웹 표준 MCP 핸들러 (Vercel)", () => {
       { deps },
     );
     expect(init.status).toBe(200);
-    const j = (await init.json()) as { result: { serverInfo: { name: string } } };
+    const j = (await init.json()) as { result: { serverInfo: { name: string; icons?: { src: string }[] } } };
     expect(j.result.serverInfo.name).toBe("지방의회 MCP");
+    expect(j.result.serverInfo.icons?.[0]?.src).toMatch(/\/icon\.png$/);
 
     const list = await handleMcp(rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { deps });
     const tools = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name).sort();

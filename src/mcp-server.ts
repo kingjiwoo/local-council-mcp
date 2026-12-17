@@ -49,7 +49,14 @@ export function defaultDeps(): ServerDeps {
  */
 export function createServer(deps: ServerDeps): McpServer {
   const server = new McpServer(
-    { name: SERVER_NAME, version: SERVER_VERSION },
+    {
+      name: SERVER_NAME,
+      version: SERVER_VERSION,
+      icons: [
+        { src: `${config.publicUrl}/icon.png`, mimeType: "image/png", sizes: ["512x512"] },
+        { src: `${config.publicUrl}/icon-192.png`, mimeType: "image/png", sizes: ["192x192"] },
+      ],
+    },
     { instructions: INSTRUCTIONS },
   );
   registerResolveRegion(server, deps);
