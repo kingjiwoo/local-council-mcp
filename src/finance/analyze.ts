@@ -19,6 +19,8 @@ export interface Filter {
   part?: string;
   /** 부서 이름(정확히 일치). 예: "복지정책과" */
   departments?: string[];
+  /** 부서 이름 일부(하나라도 포함). 띄어쓰기 무시. 예: "복지실", "어르신" */
+  deptMatch?: string[];
   /** 분야 코드 목록(상임위 대응표에서 옴) */
   fieldCodes?: string[];
   /** 세부사업명에 들어갈 단어(하나라도). 띄어쓰기 무시 */
@@ -41,10 +43,12 @@ export function applyFilter(rows: BizRow[], f: Filter): BizRow[] {
   const kws = (f.keywords ?? []).map(squash).filter(Boolean);
   const exs = (f.exclude ?? []).map(squash).filter(Boolean);
   const field = f.field?.trim();
+  const dms = (f.deptMatch ?? []).map(squash).filter(Boolean);
   return rows.filter((r) => {
     if (!inScope(r.acctType, f.scope)) return false;
     if (field && !(r.fieldCd === field || squash(r.fieldName).includes(squash(field)))) return false;
     if (f.part && !squash(r.partName).includes(squash(f.part))) return false;
+    if (dms.length && !dms.some((d) => squash(r.deptName).includes(d))) return false;
     if (f.fieldCodes?.length || f.departments?.length) {
       const byField = f.fieldCodes?.includes(r.fieldCd) ?? false;
       const byDept = f.departments?.includes(r.deptName) ?? false;
@@ -188,6 +192,7 @@ export function describeFilter(f: Filter): string {
   const parts = [SCOPE_NOTE[f.scope]];
   if (f.field) parts.push(`분야 '${f.field}'`);
   if (f.part) parts.push(`부문 '${f.part}'`);
+  if (f.deptMatch?.length) parts.push(`부서 '${f.deptMatch.join("', '")}'`);
   if (f.label) parts.push(f.label);
   else if (f.fieldCodes?.length || f.departments?.length) parts.push("지정한 부서·분야");
   if (f.keywords?.length) parts.push(`사업명에 '${f.keywords.join("', '")}' 포함`);

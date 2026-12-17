@@ -66,7 +66,7 @@ export function registerResources(server: McpServer, deps: ServerDeps): void {
         resources: [...deps.councils.values()].map((c) => ({ uri: `council://councils/${c.id}`, name: c.name, mimeType: "text/markdown" })),
       }),
     }),
-    { title: "의회별 설정", description: "의회 유형, 의결 기한, 상임위 소관 대응표", mimeType: "text/markdown" },
+    { title: "의회별 설정", description: "의회 유형, 의결 기한, (선택) 상임위 소관 대응표", mimeType: "text/markdown" },
     async (uri, { id }) => {
       const c = deps.councils.get(String(id));
       if (!c) throw new Error(`의회 설정이 없습니다: ${id}`);
@@ -80,7 +80,7 @@ export function registerResources(server: McpServer, deps: ServerDeps): void {
         "",
         ...(c.committees.length
           ? c.committees.map((m) => `- **${m.name}**: ${m.scope ?? ""}\n  - 부서: ${m.departments.join(", ") || "-"}`)
-          : ["(아직 대응표 없음)"]),
+          : ["(대응표 없음. 선택 사항입니다. 의회 조례에서 소관 실국을 확인해 get_budget·get_execution의 departments로 조회하세요)"]),
       ];
       if (c.mappingNote) lines.push("", `근거: ${c.mappingNote}`);
       return { contents: [{ uri: uri.href, mimeType: "text/markdown", text: lines.join("\n") }] };

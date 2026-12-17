@@ -7,7 +7,7 @@ import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatEok, formatPct, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../mcp-server.js";
 import { committeeScope, pickRegion, text } from "./common.js";
-import { filterInputs, toFilter } from "./getBudget.js";
+import { deptLine, filterInputs, toFilter } from "./getBudget.js";
 
 export const EXECUTION_LIMITS =
   "미집행액(예산현액-집행액)은 불용액과 다음 해 이월액이 합쳐진 금액입니다. 지방재정365는 둘을 나눠 주지 않습니다. " +
@@ -67,6 +67,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         return text(`${head}: ${region.name} ${year}년 집행 실적. ${cur.reason}`, cur.kind === "unavailable");
       }
       const rows = applyFilter(cur.rows, filter);
+      const dl = deptLine(filter, rows);
       const out: string[] = [];
       out.push(`## ${region.name} ${year}년 세출 집행 실적`);
       out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${year >= current ? " (회계연도 진행 중이라 집행률이 낮게 나오는 것이 정상)" : ""}`);
@@ -153,7 +154,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         const streaks = lowStreaks(
           // 상임위(부서) 필터는 최근 해에만 건다. 과거 해는 조직 개편으로 부서명이 달라 사업이 빠질 수 있어,
           // 회계 범위·분야·키워드만 걸고 사업 코드·이름으로 이어 붙인다.
-          okYears.map(([y, d], i) => [y, applyFilter(d.rows, i === okYears.length - 1 ? filter : { ...filter, departments: undefined, fieldCodes: undefined })] as [number, BizRow[]]),
+          okYears.map(([y, d], i) => [y, applyFilter(d.rows, i === okYears.length - 1 ? filter : { ...filter, departments: undefined, fieldCodes: undefined, deptMatch: undefined })] as [number, BizRow[]]),
           args.threshold,
           minCash,
         ).slice(0, args.limit);
@@ -180,6 +181,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
       out.push("", "예비비는 쓰지 않고 남기는 것이 정상이라 사업 목록에서 뺐습니다(분야별 표에는 포함).");
       out.push("", "위 목록은 평가가 아니라 자료요구로 사유를 확인해 볼 만한 지점입니다.");
       out.push("", `${sourceLine(DATASETS.QWGJK.name, cur.asOf)}. 과거 연도는 각 해 12월 31일 기준.`);
+      if (dl) out.push(dl);
       if (committeeNote) out.push(`대응표 근거: ${committeeNote}`);
       out.push(`금액: 억원. ${EXECUTION_LIMITS} ${DATA_LIMITS}`);
       return text(out.join("\n"));

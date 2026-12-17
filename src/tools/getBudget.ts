@@ -29,10 +29,25 @@ export const filterInputs = {
     .optional()
     .describe("세부사업명에 들어간 단어(하나라도 포함). 띄어쓰기 무시. 예: ['청년'], ['주차', '공영주차']"),
   exclude: z.array(z.string()).optional().describe("세부사업명에서 제외할 단어"),
+  departments: z
+    .array(z.string())
+    .optional()
+    .describe(
+      "부서 이름 일부(하나라도 포함). 상임위 소관을 부서로 지정할 때 씀. 서울시처럼 부서명이 '실국 과' 형태면 실국 이름('복지실', '시민건강국')으로 그 아래 과를 모두 잡음",
+    ),
 };
 
-export function toFilter(a: { scope: Scope; field?: string; part?: string; keywords?: string[]; exclude?: string[] }): Filter {
-  return { scope: a.scope, field: a.field, part: a.part, keywords: a.keywords, exclude: a.exclude };
+export function toFilter(a: { scope: Scope; field?: string; part?: string; keywords?: string[]; exclude?: string[]; departments?: string[] }): Filter {
+  return { scope: a.scope, field: a.field, part: a.part, keywords: a.keywords, exclude: a.exclude, deptMatch: a.departments };
+}
+
+/** 부서로 범위를 좁혔을 때 실제로 잡힌 부서를 보여 준다. 의원이 소관 범위를 바로 고칠 수 있게. */
+export function deptLine(f: Filter, rows: { deptName: string }[]): string | undefined {
+  if (!f.deptMatch?.length && !f.departments?.length) return undefined;
+  const names = [...new Set(rows.map((r) => r.deptName))].sort();
+  if (!names.length) return "조회된 부서: 없음. 부서 이름을 확인하세요.";
+  const shown = names.slice(0, 40).join(", ");
+  return `조회된 부서(${names.length}곳): ${shown}${names.length > 40 ? " 외" : ""}. 소관과 다르면 departments를 고쳐 다시 조회하세요.`;
 }
 
 export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
@@ -84,6 +99,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       }
 
       const rows = applyFilter(cur.rows, filter);
+      const dl = deptLine(filter, rows);
       const prevRows = prev?.kind === "ok" ? applyFilter(prev.rows, filter) : undefined;
       const out: string[] = [];
       out.push(`## ${region.name} ${year}년 세출예산 (${args.group_by}별)`);
@@ -93,6 +109,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
 
       if (rows.length === 0) {
         out.push("", "조건에 맞는 세부사업이 없습니다. 분야·키워드 표기를 바꿔 다시 조회해 보세요(사업명 기준 검색이라 표현이 다르면 빠질 수 있음).");
+        if (dl) out.push(dl);
         out.push("", sourceLine(DATASETS.QWGJK.name, cur.asOf));
         return text(out.join("\n"));
       }
@@ -166,6 +183,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       }
 
       out.push("", sourceLine(DATASETS.QWGJK.name, cur.asOf) + (prev?.kind === "ok" ? `, 전년 ${formatYmd(prev.asOf)} 기준` : ""));
+      if (dl) out.push(dl);
       if (committeeNote) out.push(`대응표 근거: ${committeeNote}`);
       out.push(`금액: 최종예산(당초예산에 추경 반영), 억원. ${DATA_LIMITS}`);
       return text(out.join("\n"));

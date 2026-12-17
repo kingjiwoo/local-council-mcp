@@ -22,7 +22,7 @@
 
 시범 사용 의원·직원용 한 장짜리 안내: [docs/pilot-guide.md](docs/pilot-guide.md)
 
-조례·규칙도 함께 보려면 korean-law 커넥터를 같이 추가하세요.
+조례·규칙과 상임위 소관 조문도 함께 보려면 법제처 공식 MCP(`https://www.law.go.kr/lawmcp`, 키 불필요)나 korean-law 커넥터를 같이 추가하세요.
 
 ## 범위 (1단계: 재정)
 
@@ -56,7 +56,7 @@
 
 - `council://glossary`: 예산현액, 집행률, 불용액, 이월액 등 용어 설명
 - `council://data-limits`: 이 데이터로 알 수 없는 것
-- `council://councils/{id}`: 의회별 유형, 의결 기한, 상임위 소관 대응표
+- `council://councils/{id}`: 의회별 유형, 의결 기한, (있으면) 상임위 소관 대응표
 
 ## 데이터 출처
 
@@ -83,11 +83,14 @@ node --env-file=.env --import tsx scripts/gen-regions.ts        # 최신 연도
 node --env-file=.env --import tsx scripts/gen-regions.ts 2026   # 연도 지정
 ```
 
-## 의회별 설정
+## 상임위 소관으로 보기
 
-현재 도봉구의회(상임위 대응표 포함)와 서울시의회(대응표 준비 중)가 있습니다. `get_budget`, `get_execution`에 `committee`를 주면 소관 부서 사업만 봅니다.
+기본은 **분야·부서 기준 조회**입니다. 의회별 설정 없이 모든 자치단체에서 동작합니다.
 
-`councils/<id>.json`에 의회 유형(광역·기초), 자치단체 코드, 비교 그룹, 상임위 소관 대응표를 둡니다. 형식은 `src/councils/schema.ts`를 따르며, 서버 시작 시 검증합니다.
+- `departments`: 부서 이름 일부. 서울시처럼 부서명이 "실국 과" 형태면 `["복지실", "시민건강국"]`처럼 실국 이름으로 그 아래 과를 모두 잡습니다. 응답에 실제로 잡힌 부서 목록이 붙으니, 소관과 다르면 고쳐서 다시 물으면 됩니다.
+- 상임위 소관은 각 의회 조례(예: 「도봉구의회 기본 조례」 제35조)에 적혀 있습니다. 법제처 공식 MCP(`https://www.law.go.kr/lawmcp`, 키 불필요)나 korean-law 커넥터를 같이 연결하면, Claude가 조례에서 소관 실국을 찾아 `departments`로 넘깁니다.
+
+**선택 사항: 대응표 덮어쓰기.** `councils/<id>.json`에 상임위 소관 대응표가 있으면 `committee`(예: "복지건설위원회")만으로 조회할 수 있습니다. 지금은 도봉구의회만 있고, 새로 늘리지는 않습니다(조직 개편마다 고쳐야 해서 유지가 어렵습니다). 나중에 법령정보센터 API로 소관 조문을 자동으로 읽는 기능으로 대체할 예정입니다. 형식은 `src/councils/schema.ts`를 따르며, 서버 시작 시 검증합니다.
 
 ## 개발
 
