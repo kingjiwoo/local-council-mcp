@@ -18,10 +18,36 @@
 | `get_settlement` | 결산, 집행률, 불용액 (API 제공 시) |
 | `compare_regions` | 여러 지자체의 같은 지표 비교 |
 
-## 인증키
+## 데이터 출처
 
-[공공데이터포털](https://www.data.go.kr)에서 지방재정365 Open API 활용신청 후 받은 인증키를 환경변수로 넣습니다. 인증키는 커밋하지 않습니다.
+지방재정365 Open API 허브(`https://www.lofin365.go.kr/lf/hub/{데이터코드}`)를 씁니다. 인증키는 **지방재정365에서 따로 발급**받습니다(data.go.kr 키와 다름). 키가 없으면 허브가 표본 5건만 주므로, 서버는 이를 "확인하지 못함"으로 처리합니다.
+
+| 데이터코드 | 이름 | 쓰는 곳 |
+| --- | --- | --- |
+| `QWGJK` | 세부사업별 세출현황 | 세부사업 예산현액·집행액·집행률 (2016년~) |
+| `CDDFA` | 회계별 단체별 세출결산 | 회계별 결산 총액 |
+| `GGNSE` | 구조별 기능별 세출결산 | 분야별 결산 총액 |
+
+자치단체 코드는 지방재정365 자체 코드(`laf_cd`, 7자리)입니다. 예: 서울본청 `1100000`, 도봉구 `1120000`.
+
+**데이터 한계**: 의회 의결 뒤 확정된 금액만 있습니다. 의회의 삭감·증액 내역, 불용액과 이월액의 구분, 교육청 예산은 알 수 없습니다.
+
+## 의회별 설정
+
+`councils/<id>.json`에 의회 유형(광역·기초), 자치단체 코드, 비교 그룹, 상임위 소관 대응표를 둡니다. 형식은 `src/councils/schema.ts`를 따르며, 서버 시작 시 검증합니다.
+
+## 개발
 
 ```sh
-export DATA_GO_KR_API_KEY=발급받은_인증키
+npm install
+cp .env.example .env   # LOFIN365_API_KEY 입력. .env는 커밋하지 않습니다.
+npm test
+npm run dev:stdio      # 로컬 MCP (Claude Desktop, Claude Code)
+npm run dev:http       # 원격 MCP: http://localhost:3000/mcp
+```
+
+Claude Code에 로컬로 붙이기:
+
+```sh
+claude mcp add local-council -- npx tsx /절대경로/local-council-mcp/src/stdio.ts
 ```
