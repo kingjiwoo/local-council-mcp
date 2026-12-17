@@ -76,6 +76,14 @@ describe("get_budget", () => {
     expect(r.text).toContain("해당 데이터 없음");
     expect(r.isError).toBeFalsy();
   });
+
+  it("광역은 시도비를 자체 재원으로 표기한다", async () => {
+    const row = rawRow({ fyr: "2026", laf_cd: "1100000", dbiz_nm: "버스 지원", cpl_amt: 10e8, bdg_ntep: 2e8, capep: 8e8, sggep: 0 });
+    const d2 = deps({ "1100000:2026:20261216": [row] });
+    const r = await call(d2, "get_budget", { region: "서울특별시", compare_prev: false });
+    expect(r.text).toContain("자체(시도비) 8.0억원");
+    expect(r.text).not.toContain("자체(시군구비)");
+  });
 });
 
 describe("compare_regions", () => {
