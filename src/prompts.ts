@@ -146,7 +146,7 @@ ${COMMON_RULES}
     "ordinance_cost_reference",
     {
       title: "조례 비용추계 참고자료",
-      description: "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. korean-law MCP와 함께 씁니다.",
+      description: "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. ordinance_gap으로 조례 유무를 찾고, 안 되면 korean-law MCP를 씁니다.",
       argsSchema: {
         region: z.string().describe("발의하는 의회의 자치단체. 예: 도봉구"),
         topic: z.string().describe("조례 취지. 예: 청년 월세 지원"),
@@ -158,7 +158,8 @@ ${COMMON_RULES}
 '${topic}' 조례를 ${region}에서 발의하려 합니다. 비용추계 참고자료를 만들어 주세요.
 
 ## 순서
-1. korean-law MCP로 같은 취지의 다른 자치단체 조례를 찾습니다(search_ordinance, ordinance_radar 등). 연결돼 있지 않으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다.
+1. ordinance_gap(query=조례 이름에 들어갈 말, base='${region}', group='province_all'${keywords ? `, keywords='${keywords}'` : ""})으로 우리 광역 안에서 같은 취지 조례가 있는 곳과 찾지 못한 곳을 나눕니다. 검색어를 한두 번 바꿔 봅니다(예: '청년 기본 조례' → '청년 지원').
+   '확인하지 못함'(법령정보센터 키 미설정 등)이 나오면 korean-law MCP(search_ordinance, ordinance_radar)로 찾고, 그것도 없으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다.
 2. 조례가 있는 자치단체 중 ${region}과 같은 광역이거나 규모가 비슷한 곳을 5~10곳 고릅니다.
 3. compare_regions(base='${region}', regions=[고른 곳], keywords=${keywords ? `'${keywords}'` : "주제에 맞는 검색어"})로 관련 세부사업 예산을 비교합니다.
 4. 금액이 잡힌 곳은 get_budget(region=그곳, keywords=검색어, group_by='세부사업')으로 실제 사업명을 확인해 취지가 맞는지 봅니다.

@@ -39,6 +39,7 @@
 | `resolve_region` ✅ | 지자체 이름 → 자치단체 코드, 유사 지자체 그룹(기초: 같은 광역의 같은 유형, 광역: 다른 시도) |
 | `get_budget` ✅ | 분야·부문·부서·회계·세부사업별 세출예산과 전년 대비 증감, 신규·급증·급감 사업 |
 | `get_execution` ✅ | 집행률, 미집행액, 이월·불용 추정, 몇 년 연속 집행률이 낮은 사업 |
+| `ordinance_gap` 🧪 | 비교 대상 중 같은 취지 조례(이름 기준)가 있는 곳·찾지 못한 곳, 조례 유무별 관련 예산 비중 (법령정보센터 키 필요, 실제 호출 미검증) |
 | `get_committee_scope` 🧪 | 의회 조례에서 상임위 소관 조문 원문, 집행기관 시행규칙에서 국별 소속 과 (법령정보센터 키 필요, 실제 호출 미검증) |
 | `compare_regions` ✅ | 여러 지자체의 같은 분야·주제 예산 비교(금액, 비중, 주민 1인당, 증감률, 순위) |
 
@@ -51,7 +52,7 @@
 | `speech_evidence` | 구정질문·5분 자유발언 | 핵심 수치 3개, 비교표, 발언 문장 예시, 출처 |
 | `data_request` | 결산 심사·행정사무감사 | 자료요구서 초안(요구 자료, 공개 수치 근거, 소관 부서) |
 | `budget_questions` | 본예산·추경 심사 | 질의 포인트, 근거 수치, 질의 문장 |
-| `ordinance_cost_reference` | 조례 발의 | 유사 조례 시행 자치단체의 관련 예산 참고표 (korean-law MCP와 함께) |
+| `ordinance_cost_reference` | 조례 발의 | 유사 조례 시행 자치단체의 관련 예산 참고표 (`ordinance_gap`, 안 되면 korean-law MCP) |
 
 예시 결과물(도봉구 실데이터): [발언 근거 패키지](docs/examples/dobong-speech-evidence-youth.md), [자료요구서](docs/examples/dobong-data-request-welfare-2025.md)
 
