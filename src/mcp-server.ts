@@ -13,6 +13,7 @@ import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
 import { registerGetCommitteeScope } from "./tools/getCommitteeScope.js";
 import { registerGetExecution } from "./tools/getExecution.js";
+import { registerOrdinanceGap } from "./tools/ordinanceGap.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
 
 export const SERVER_NAME = "지방의회 MCP";
@@ -69,6 +70,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerCompareRegions(server, deps);
   registerGetExecution(server, deps);
   registerGetCommitteeScope(server, deps);
+  registerOrdinanceGap(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;
