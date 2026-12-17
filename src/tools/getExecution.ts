@@ -5,7 +5,7 @@ import type { BizRow, YearData } from "../finance/data.js";
 import { estimateCarry, execRate, largestUnspent, lowestRate, lowStreaks, unspent, type CarryInfo } from "../finance/execution.js";
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatEok, formatPct, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
-import type { ServerDeps } from "../server.js";
+import type { ServerDeps } from "../mcp-server.js";
 import { committeeScope, pickRegion, text } from "./common.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 

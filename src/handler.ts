@@ -3,7 +3,7 @@
  * 상태 없는 Streamable HTTP: 요청마다 서버와 전송 계층을 새로 만들고, 데이터 캐시(deps)는 인스턴스 안에서 공유한다.
  */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createServer, defaultDeps, type ServerDeps } from "./server.js";
+import { createServer, defaultDeps, type ServerDeps } from "./mcp-server.js";
 
 let shared: ServerDeps | undefined;
 function deps(): ServerDeps {

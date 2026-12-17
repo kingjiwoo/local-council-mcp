@@ -6,7 +6,7 @@ import { loadCouncils } from "../src/councils/load.js";
 import { FinanceData } from "../src/finance/data.js";
 import { LofinClient, type Row } from "../src/lofin/client.js";
 import { RegionIndex } from "../src/regions/index.js";
-import { createServer, type ServerDeps } from "../src/server.js";
+import { createServer, type ServerDeps } from "../src/mcp-server.js";
 import { fakeHub, rawRow } from "./helpers.js";
 
 const NOW = new Date("2026-12-17T01:00:00Z");

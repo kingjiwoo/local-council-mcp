@@ -5,7 +5,7 @@ import type { YearData } from "../finance/data.js";
 import { DATASETS } from "../lofin/datasets.js";
 import type { Region } from "../regions/types.js";
 import { DATA_LIMITS, formatEok, josa, formatPct, formatRate, formatYmd, SOURCE_NAME, table, UNAVAILABLE_PREFIX } from "../format.js";
-import type { ServerDeps } from "../server.js";
+import type { ServerDeps } from "../mcp-server.js";
 import { mapLimit, pickRegion, text } from "./common.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
