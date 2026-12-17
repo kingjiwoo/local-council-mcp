@@ -1,0 +1,18 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+/** 레포 루트의 파일을 찾는다. src/·dist/에서 실행하거나 Vercel 함수(/var/task)에서 실행해도 찾도록 후보를 차례로 본다. */
+function repoPath(...parts: string[]): string {
+  const candidates = [join(process.cwd(), ...parts), join(here, "..", ...parts), join(here, "..", "..", ...parts)];
+  return candidates.find((p) => existsSync(p)) ?? candidates[0]!;
+}
+
+export const config = {
+  lofinApiKey: process.env.LOFIN365_API_KEY?.trim() || undefined,
+  port: Number(process.env.PORT ?? 3000),
+  regionsPath: process.env.REGIONS_PATH ?? repoPath("data", "regions.json"),
+  councilsDir: process.env.COUNCILS_DIR ?? repoPath("councils"),
+};

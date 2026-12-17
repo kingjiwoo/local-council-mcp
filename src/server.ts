@@ -1,0 +1,62 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { loadCouncils } from "./councils/load.js";
+import type { Council } from "./councils/schema.js";
+import { config } from "./config.js";
+import { DATA_LIMITS } from "./format.js";
+import { LofinClient } from "./lofin/client.js";
+import { FinanceData } from "./finance/data.js";
+import { registerPrompts } from "./prompts.js";
+import { RegionIndex } from "./regions/index.js";
+import { registerResources } from "./resources.js";
+import { registerCompareRegions } from "./tools/compareRegions.js";
+import { registerGetBudget } from "./tools/getBudget.js";
+import { registerGetExecution } from "./tools/getExecution.js";
+import { registerResolveRegion } from "./tools/resolveRegion.js";
+
+export const SERVER_NAME = "지방의회 MCP";
+export const SERVER_VERSION = "0.1.0";
+
+const INSTRUCTIONS = [
+  "지방의원(광역·기초)의 예산 심의, 결산 심사, 행정사무감사, 구정·시정질문을 돕는 재정 데이터 서버입니다.",
+  "응답은 표 → 한두 줄 요약 → 출처와 기준일 순서로 쓰고, 금액은 억원으로 통일합니다.",
+  "도구가 '확인하지 못함'을 돌려주면 '없다'고 말하지 말고 확인하지 못했다고 전하세요.",
+  "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
+  DATA_LIMITS,
+  "의원 업무 결과물은 프롬프트(speech_evidence 발언 근거, data_request 자료요구서, budget_questions 질의서, ordinance_cost_reference 조례 비용참고)에서 시작할 수 있습니다. 용어는 council://glossary를 참고하세요.",
+  "조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
+].join("\n");
+
+export interface ServerDeps {
+  lofin: LofinClient;
+  councils: Map<string, Council>;
+  regions: RegionIndex;
+  finance: FinanceData;
+}
+
+export function defaultDeps(): ServerDeps {
+  const lofin = new LofinClient({ apiKey: config.lofinApiKey });
+  return {
+    lofin,
+    councils: loadCouncils(config.councilsDir),
+    regions: RegionIndex.fromFile(config.regionsPath),
+    finance: new FinanceData(lofin),
+  };
+}
+
+/**
+ * MCP 서버를 만든다.
+ * 원격(HTTP)에서는 요청마다 새로 만들므로 무거운 초기화는 deps로 밖에서 한 번만 한다.
+ */
+export function createServer(deps: ServerDeps): McpServer {
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { instructions: INSTRUCTIONS },
+  );
+  registerResolveRegion(server, deps);
+  registerGetBudget(server, deps);
+  registerCompareRegions(server, deps);
+  registerGetExecution(server, deps);
+  registerResources(server, deps);
+  registerPrompts(server);
+  return server;
+}

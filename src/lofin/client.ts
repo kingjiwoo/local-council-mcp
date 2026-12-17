@@ -1,0 +1,223 @@
+/**
+ * 지방재정365 Open API 허브 호출기.
+ *
+ * 호출 형식: https://www.lofin365.go.kr/lf/hub/{데이터코드}?Key=&Type=json&pIndex=&pSize=&{필터}
+ * 결과 코드:
+ *   INFO-000  정상
+ *   INFO-200  해당 데이터 없음      → kind: "empty"   ("없음")
+ *   ERROR-*   인증키 오류(290), 필수 값 누락(300) 등 → kind: "unavailable" ("확인하지 못함")
+ * 네트워크 오류, 시간 초과, 형식이 다른 응답도 "unavailable"로 돌려준다.
+ * "없음"과 "확인하지 못함"을 섞으면 LLM이 없는 사실을 단정하게 되므로 반드시 구분한다.
+ */
+
+export const LOFIN_HUB = "https://www.lofin365.go.kr/lf/hub";
+export const MAX_PAGE_SIZE = 1000;
+
+export type Row = Record<string, string | number | null>;
+
+export type FetchOutcome =
+  | { kind: "ok"; rows: Row[]; total: number }
+  | { kind: "empty" }
+  | { kind: "unavailable"; reason: string; code?: string };
+
+export interface LofinClientOptions {
+  apiKey?: string;
+  baseUrl?: string;
+  timeoutMs?: number;
+  retries?: number;
+  /** 테스트용 주입 */
+  fetchImpl?: typeof fetch;
+  /** 재시도 간격(ms). 테스트에서 0으로 둔다. */
+  backoffMs?: number;
+}
+
+interface PageResult {
+  outcome: FetchOutcome;
+}
+
+export class LofinClient {
+  private readonly apiKey: string | undefined;
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
+  private readonly retries: number;
+  private readonly fetchImpl: typeof fetch;
+  private readonly backoffMs: number;
+
+  constructor(opts: LofinClientOptions = {}) {
+    this.apiKey = opts.apiKey || undefined;
+    this.baseUrl = opts.baseUrl ?? LOFIN_HUB;
+    this.timeoutMs = opts.timeoutMs ?? 40_000;
+    this.retries = opts.retries ?? 3;
+    this.fetchImpl = opts.fetchImpl ?? fetch;
+    this.backoffMs = opts.backoffMs ?? 3_000;
+  }
+
+  get hasKey(): boolean {
+    return Boolean(this.apiKey);
+  }
+
+  /**
+   * 모든 페이지를 받아 합친다.
+   * dedupKeys를 주면 같은 키의 행은 뒤 페이지 값만 남긴다.
+   * (지방재정365가 스냅샷을 채우는 중에 받으면 페이지 사이로 행이 밀려 중복이 생긴다.)
+   */
+  async fetchAll(
+    dataset: string,
+    params: Record<string, string | number>,
+    opts: { dedupKeys?: string[]; maxPages?: number; pageSize?: number } = {},
+  ): Promise<FetchOutcome> {
+    const pageSize = Math.min(opts.pageSize ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE);
+    const maxPages = opts.maxPages ?? 50;
+    const rows: Row[] = [];
+    let total = 0;
+
+    for (let page = 1; page <= maxPages; page++) {
+      const { outcome } = await this.fetchPage(dataset, params, page, pageSize);
+      if (outcome.kind === "unavailable") return outcome;
+      if (outcome.kind === "empty") {
+        if (page === 1) return outcome;
+        break;
+      }
+      total = outcome.total;
+      rows.push(...outcome.rows);
+      // 인증키가 없으면 허브는 표본 5건만 준다. 이때 전체를 받았다고 착각하지 않게 막는다.
+      if (!this.hasKey && rows.length < total) {
+        return {
+          kind: "unavailable",
+          code: "NO_KEY",
+          reason: `인증키가 없어 전체 ${total}건 중 표본 ${rows.length}건만 받았습니다. 서버에 LOFIN365_API_KEY를 설정해야 합니다.`,
+        };
+      }
+      if (outcome.rows.length < pageSize || rows.length >= total) break;
+      if (page === maxPages && rows.length < total) {
+        return {
+          kind: "unavailable",
+          code: "TOO_MANY_PAGES",
+          reason: `결과가 너무 많아(${total}건) 일부만 받았습니다. 조회 범위를 좁혀야 합니다.`,
+        };
+      }
+    }
+
+    const deduped = opts.dedupKeys ? dedup(rows, opts.dedupKeys) : rows;
+    return { kind: "ok", rows: deduped, total };
+  }
+
+  /** 조건에 맞는 전체 건수만 확인한다(행 1건만 받음). 기준일 탐색에 쓴다. */
+  async count(dataset: string, params: Record<string, string | number>): Promise<FetchOutcome> {
+    const { outcome } = await this.fetchPage(dataset, params, 1, 1);
+    return outcome;
+  }
+
+  private async fetchPage(
+    dataset: string,
+    params: Record<string, string | number>,
+    page: number,
+    pageSize: number,
+  ): Promise<PageResult> {
+    const url = new URL(`${this.baseUrl}/${encodeURIComponent(dataset)}`);
+    url.searchParams.set("Type", "json");
+    url.searchParams.set("pIndex", String(page));
+    url.searchParams.set("pSize", String(pageSize));
+    for (const [k, v] of Object.entries(params)) url.searchParams.set(k, String(v));
+    if (this.apiKey) url.searchParams.set("Key", this.apiKey);
+
+    let lastError = "알 수 없는 오류";
+    for (let attempt = 0; attempt < this.retries; attempt++) {
+      if (attempt > 0 && this.backoffMs > 0) await sleep(this.backoffMs * attempt);
+      try {
+        const res = await this.fetchImpl(url, {
+          headers: { "User-Agent": "local-council-mcp" },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+        if (!res.ok) {
+          lastError = `HTTP ${res.status}`;
+          if (res.status >= 500) continue;
+          return { outcome: { kind: "unavailable", reason: lastError } };
+        }
+        const body: unknown = await res.json();
+        return { outcome: parseHubResponse(dataset, body) };
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : String(e);
+      }
+    }
+    return {
+      outcome: { kind: "unavailable", reason: `지방재정365 응답을 받지 못했습니다 (${lastError}).` },
+    };
+  }
+}
+
+/** 허브 응답 JSON을 해석한다. 형식이 다르면 unavailable. */
+export function parseHubResponse(dataset: string, body: unknown): FetchOutcome {
+  if (!isObject(body)) return malformed();
+
+  // 오류·데이터 없음: { "RESULT": [ { CODE, MESSAGE } ] } 또는 { "RESULT": { CODE, MESSAGE } }
+  if ("RESULT" in body) {
+    const r = firstResult(body.RESULT);
+    if (!r) return malformed();
+    if (r.code === "INFO-200") return { kind: "empty" };
+    return { kind: "unavailable", code: r.code, reason: describeError(r.code, r.message) };
+  }
+
+  // 정상: { "<코드>": [ { head: [ {list_total_count}, {RESULT} ] }, { row: [...] } ] }
+  const blocks = body[dataset];
+  if (!Array.isArray(blocks)) return malformed();
+  let total = 0;
+  let code = "INFO-000";
+  let message = "";
+  let rows: Row[] = [];
+  for (const block of blocks) {
+    if (!isObject(block)) continue;
+    if (Array.isArray(block.head)) {
+      for (const h of block.head) {
+        if (!isObject(h)) continue;
+        if (typeof h.list_total_count === "number") total = h.list_total_count;
+        if ("RESULT" in h) {
+          const r = firstResult(h.RESULT);
+          if (r) {
+            code = r.code;
+            message = r.message;
+          }
+        }
+      }
+    }
+    if (Array.isArray(block.row)) rows = block.row.filter(isObject) as Row[];
+  }
+  if (code === "INFO-200") return { kind: "empty" };
+  if (code !== "INFO-000") return { kind: "unavailable", code, reason: describeError(code, message) };
+  if (rows.length === 0) return { kind: "empty" };
+  return { kind: "ok", rows, total: total || rows.length };
+}
+
+function describeError(code: string, message: string): string {
+  if (code === "ERROR-290") {
+    return `지방재정365 인증키 오류(${code}). 서버의 LOFIN365_API_KEY를 확인해야 합니다.`;
+  }
+  if (code === "ERROR-300") {
+    return `지방재정365 요청에 필수 값이 빠졌습니다(${code}). 서버 코드의 요청 인자를 확인해야 합니다.`;
+  }
+  return `지방재정365 오류(${code}): ${message.replace(/\\n/g, " ")}`;
+}
+
+function firstResult(v: unknown): { code: string; message: string } | undefined {
+  const r = Array.isArray(v) ? v[0] : v;
+  if (!isObject(r) || typeof r.CODE !== "string") return undefined;
+  return { code: r.CODE, message: typeof r.MESSAGE === "string" ? r.MESSAGE : "" };
+}
+
+function malformed(): FetchOutcome {
+  return { kind: "unavailable", code: "MALFORMED", reason: "지방재정365 응답 형식이 예상과 다릅니다." };
+}
+
+export function dedup(rows: Row[], keys: string[]): Row[] {
+  const map = new Map<string, Row>();
+  for (const r of rows) map.set(keys.map((k) => String(r[k] ?? "")).join("\u0001"), r);
+  return [...map.values()];
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
