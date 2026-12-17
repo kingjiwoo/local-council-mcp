@@ -165,7 +165,20 @@ describe("상임위 필터", () => {
 
   it("없는 위원회, 대응표 없는 자치단체", async () => {
     expect((await call(d, "get_budget", { region: "도봉구", committee: "교육위원회" })).text).toContain("찾지 못했습니다");
-    expect((await call(d, "get_budget", { region: "강북구", committee: "복지" })).text).toContain("대응표가 아직 없습니다");
+    const r = await call(d, "get_budget", { region: "강북구", committee: "복지" });
+    expect(r.text).toContain("대응표는 선택 사항");
+    expect(r.text).toContain("departments=");
+    // 서울시의회처럼 설정은 있지만 대응표가 빈 경우도 같은 안내
+    expect((await call(d, "get_budget", { region: "서울특별시", committee: "보건복지" })).text).toContain("대응표는 선택 사항");
+  });
+
+  it("departments로 부서 이름 일부를 지정하고, 잡힌 부서를 보여 준다", async () => {
+    const d3 = deps({ "1120000:2025:20251231": dobong2025, "1120000:2026:20261216": dobong2026 });
+    const r = await call(d3, "get_budget", { region: "도봉구", year: 2026, departments: ["복지정책"] });
+    expect(r.text).toContain("부서 '복지정책'");
+    expect(r.text).toContain("조회된 부서(1곳): 복지정책과");
+    const none = await call(d3, "get_budget", { region: "도봉구", year: 2026, departments: ["없는부서"] });
+    expect(none.text).toContain("조회된 부서: 없음");
   });
 });
 
