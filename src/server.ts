@@ -4,6 +4,8 @@ import type { Council } from "./councils/schema.js";
 import { config } from "./config.js";
 import { DATA_LIMITS } from "./format.js";
 import { LofinClient } from "./lofin/client.js";
+import { RegionIndex } from "./regions/index.js";
+import { registerResolveRegion } from "./tools/resolveRegion.js";
 
 export const SERVER_NAME = "지방의회 MCP";
 export const SERVER_VERSION = "0.1.0";
@@ -20,23 +22,26 @@ const INSTRUCTIONS = [
 export interface ServerDeps {
   lofin: LofinClient;
   councils: Map<string, Council>;
+  regions: RegionIndex;
 }
 
 export function defaultDeps(): ServerDeps {
   return {
     lofin: new LofinClient({ apiKey: config.lofinApiKey }),
     councils: loadCouncils(config.councilsDir),
+    regions: RegionIndex.fromFile(config.regionsPath),
   };
 }
 
 /**
- * MCP 서버를 만든다. 도구·프롬프트·리소스는 이후 PR에서 여기에 등록한다.
+ * MCP 서버를 만든다.
  * 원격(HTTP)에서는 요청마다 새로 만들므로 무거운 초기화는 deps로 밖에서 한 번만 한다.
  */
-export function createServer(_deps: ServerDeps): McpServer {
+export function createServer(deps: ServerDeps): McpServer {
   const server = new McpServer(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: INSTRUCTIONS },
   );
+  registerResolveRegion(server, deps);
   return server;
 }

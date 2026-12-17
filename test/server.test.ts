@@ -15,3 +15,33 @@ describe("MCP 서버", () => {
     await client.close();
   });
 });
+
+describe("resolve_region 도구", () => {
+  async function call(args: Record<string, unknown>) {
+    const server = createServer(defaultDeps());
+    const client = new Client({ name: "test", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), client.connect(b)]);
+    const res = await client.callTool({ name: "resolve_region", arguments: args });
+    await client.close();
+    return res as { content: { type: string; text: string }[]; isError?: boolean };
+  }
+
+  it("도봉구와 유사 자치구를 표로 돌려준다", async () => {
+    const res = await call({ query: "서울시 도봉구" });
+    const t = res.content[0]!.text;
+    expect(t).toContain("서울특별시 도봉구");
+    expect(t).toContain("1120000");
+    expect(t).toContain("유사 자치단체");
+    expect(t).toContain("지방재정365");
+  });
+
+  it("동명 자치단체는 되물으라고 안내한다", async () => {
+    const t = (await call({ query: "중구" })).content[0]!.text;
+    expect(t).toContain("물어본 뒤");
+  });
+
+  it("못 찾으면 isError", async () => {
+    expect((await call({ query: "아틀란티스구" })).isError).toBe(true);
+  });
+});
