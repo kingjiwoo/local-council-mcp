@@ -1,0 +1,174 @@
+/**
+ * 의원 업무 결과물을 만드는 시작점(MCP prompts).
+ * 각 프롬프트는 어떤 도구를 어떤 순서로 부를지와 결과물 양식을 정한다.
+ * 클라이언트 호환을 위해 이름은 영문, 제목은 한글로 둔다.
+ */
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+
+const COMMON_RULES = `
+## 공통 규칙
+- 숫자는 반드시 이 서버 도구가 돌려준 값만 씁니다. 추정하거나 계산을 지어내지 않습니다.
+- 도구가 '확인하지 못함'을 돌려주면 '없다'고 쓰지 말고 '확인하지 못함'으로 적습니다.
+- 금액은 억원으로 통일하고, 모든 수치 옆이나 끝에 출처와 기준일을 붙입니다.
+- 정당·특정 의원에게 유리하거나 불리한 해석, '방만하다', '부실하다' 같은 평가는 쓰지 않습니다. 수치는 '확인해 볼 만한 지점'으로만 제시합니다.
+- 지방재정365에는 의결된 확정 금액만 있습니다. '의회가 삭감했다/늘렸다'는 내용은 쓰지 않습니다.
+- 결과물은 의원이 그대로 고쳐 쓸 초안입니다. 마지막에 '확인이 필요한 점'을 짧게 적습니다.
+`.trim();
+
+function msg(text: string) {
+  return { messages: [{ role: "user" as const, content: { type: "text" as const, text } }] };
+}
+
+export function registerPrompts(server: McpServer): void {
+  // C. 구정질문·5분 자유발언
+  server.registerPrompt(
+    "speech_evidence",
+    {
+      title: "발언 근거 패키지 (구정질문·5분 발언)",
+      description: "주제(청년, 돌봄, 주차 등)에 대해 우리 자치단체 예산을 같은 광역의 다른 자치단체와 비교해 발언용 핵심 수치 3개, 비교표, 출처 문구를 만듭니다.",
+      argsSchema: {
+        region: z.string().describe("자치단체. 예: 도봉구"),
+        topic: z.string().describe("발언 주제. 예: 청년 정책"),
+        keywords: z.string().optional().describe("세부사업명 검색어, 쉼표로 구분. 예: 청년,청년층. 생략하면 주제에서 고름"),
+      },
+    },
+    ({ region, topic, keywords }) =>
+      msg(`
+${region}의 '${topic}' 관련 예산으로 구정질문·5분 자유발언 근거 패키지를 만들어 주세요.
+
+## 순서
+1. resolve_region으로 '${region}'을 확인합니다. 후보가 여럿이면 저에게 물어보세요.
+2. 검색어를 정합니다: ${keywords ? `'${keywords}'` : `주제에서 세부사업명에 쓰일 만한 단어 1~3개를 고르고, 무엇을 골랐는지 밝혀 주세요`}.
+   검색 결과에 '전출금'(일반회계에서 기금 등으로 옮기는 회계상 이전, 사업비가 아님)이 섞일 수 있으니 이후 호출에는 exclude=['전출금']을 넣습니다.
+3. compare_regions(base='${region}', group='province_all', keywords=검색어)로 같은 광역의 모든 기초(광역이면 전국 시도)와 비교합니다.
+4. compare_regions(base='${region}', group='peers', keywords=검색어)로 인구가 비슷한 곳과도 비교합니다.
+5. get_budget(region='${region}', keywords=검색어, group_by='세부사업')으로 우리 쪽 사업 목록과 전년 대비 변화를 봅니다. 3년 추이가 필요하면 year를 바꿔 한 번 더 부릅니다.
+   주제와 관련된 기금(예: 청년기금)이 있을 수 있으니 get_budget(region='${region}', group_by='회계', scope='전체')로 회계 목록을 보고, 있으면 scope='전체'로 한 번 더 확인해 기금 금액을 따로 적습니다.
+6. (선택) korean-law MCP가 연결돼 있으면 비교 상위 2~3곳과 우리 자치단체에 같은 주제 조례가 있는지 search_ordinance 등으로 확인합니다. 연결돼 있지 않으면 이 단계를 건너뛰었다고 적습니다.
+
+## 결과물 양식
+### 발언 근거 패키지: ${topic}
+**핵심 수치 3개** (각 한 문장, 수치 + 비교 + 출처)
+**비교표** (순위, 자치단체, 금액, 비중, 주민 1인당, 전년 대비 — 우리 자치단체 굵게)
+**우리 자치단체 관련 사업** (상위 사업 5개 내외와 전년 대비)
+**발언 문장 예시** (2~3개. 사실을 제시하고 집행부에 묻는 형태. 예: "서울 25개 자치구 중 ○위입니다. 이에 대한 구청장의 계획은 무엇입니까?")
+**출처와 기준일**
+**확인이 필요한 점** (사업명 검색의 한계, 조례 확인 여부 등)
+
+${COMMON_RULES}
+`.trim()),
+  );
+
+  // B. 결산 심사·행정사무감사
+  server.registerPrompt(
+    "data_request",
+    {
+      title: "자료요구서 초안 (결산 심사·행정사무감사)",
+      description: "집행률이 낮거나 미집행액이 큰 사업, 몇 년째 집행이 낮은 사업을 찾아 집행부에 보낼 서류제출 요구 목록 초안을 만듭니다.",
+      argsSchema: {
+        region: z.string().describe("자치단체. 예: 도봉구"),
+        year: z.string().optional().describe("회계연도. 생략하면 지난 회계연도"),
+        committee: z.string().optional().describe("상임위. 예: 복지건설위원회. 생략하면 전체"),
+      },
+    },
+    ({ region, year, committee }) =>
+      msg(`
+${region}${committee ? ` ${committee} 소관` : ""} ${year ? `${year}회계연도` : "지난 회계연도"} 세출 집행을 보고 결산 심사·행정사무감사용 자료요구서 초안을 만들어 주세요.
+
+## 순서
+1. resolve_region으로 '${region}'을 확인합니다.
+2. get_execution(region='${region}'${year ? `, year=${year}` : ""}${committee ? `, committee='${committee}'` : ""})을 부릅니다.
+3. 3년 연속 저집행 사업이 다음 해에도 편성됐는지 보려면 get_budget(region='${region}', year=다음 해${committee ? `, committee='${committee}'` : ""}, group_by='세부사업')을 부르고 해당 사업을 찾습니다.
+4. 요구 항목을 7~12개로 추립니다. 우선순위: (1) 여러 해 연속 저집행 (2) 불용 추정이 큰 사업 (3) 이월됐는데 다음 해에도 집행이 거의 없는 사업 (4) 미집행액이 큰 사업. 이월된 뒤 다음 해에 대부분 집행된 사업은 우선순위를 낮추고 그 사실을 적습니다.
+
+## 결과물 양식
+### 자료요구서 (초안)
+- 수신: ${region}청장 (소관 부서는 항목별 표기)
+- 근거: 지방자치법 제48조(서류제출 요구)${committee ? "" : ", 행정사무감사의 경우 제49조"}
+- 제출 기한: (의회 일정에 맞춰 기입)
+- 제출 형식: 전자파일(엑셀 또는 한글)
+
+| 번호 | 요구 자료 | 요구 사유(공개 자료 수치) | 소관 부서 |
+|---|---|---|---|
+
+요구 자료는 구체적으로 씁니다. 예:
+- "○○사업 ${year ?? "해당 연도"} 집행 부진 사유, 불용액과 이월액(명시·사고 구분) 내역, 향후 집행 계획"
+- "○○사업 계약 현황(계약일, 금액, 업체, 공정률)"
+- "○○사업 국·시비 교부 시기와 금액"
+요구 사유에는 도구가 준 수치(예산현액, 집행률, 연도별 집행률)와 출처·기준일을 씁니다.
+
+마지막에 **확인이 필요한 점**: 미집행액은 불용과 이월이 합쳐진 금액이라 구분이 필요하다는 점, 사업명·부서가 바뀐 경우 연속 판단이 빠질 수 있다는 점.
+
+${COMMON_RULES}
+`.trim()),
+  );
+
+  // A. 예산안·추경 심사
+  server.registerPrompt(
+    "budget_questions",
+    {
+      title: "예산 심사 질의서 초안 (본예산·추경)",
+      description: "소관 상임위 예산의 전년 대비 증감, 신규·급증 사업, 전년 집행률, 유사 자치단체 수준을 근거로 질의 포인트와 질의 문장을 만듭니다.",
+      argsSchema: {
+        region: z.string().describe("자치단체. 예: 도봉구"),
+        committee: z.string().optional().describe("상임위. 예: 복지건설위원회"),
+        year: z.string().optional().describe("심사 대상 회계연도. 생략하면 올해"),
+      },
+    },
+    ({ region, committee, year }) =>
+      msg(`
+${region}${committee ? ` ${committee} 소관` : ""} ${year ? `${year}년` : "올해"} 예산 심사용 질의서 초안을 만들어 주세요.
+
+## 순서
+1. get_budget(region='${region}'${year ? `, year=${year}` : ""}${committee ? `, committee='${committee}'` : ""}, group_by='부서')로 부서별 예산과 신규·급증·급감 사업을 봅니다.
+2. get_execution(region='${region}', year=심사 연도의 전년${committee ? `, committee='${committee}'` : ""})으로 급증·신규 사업의 전년 집행률을 확인합니다.
+3. 비중이 큰 분야 1~2개는 compare_regions(base='${region}', field=분야)로 유사 자치단체 수준을 봅니다.
+4. 질의 포인트 5~8개를 고릅니다. 예: 전년 집행률이 낮은데 증액된 사업, 금액이 큰 신규 사업, 유사 자치단체와 수준 차이가 큰 분야.
+
+## 결과물 양식
+### 예산 심사 질의서 (초안)
+질의 포인트마다:
+1. **포인트** 한 줄
+2. **근거 수치** (표 또는 한두 줄, 출처·기준일)
+3. **질의 문장** (예: "○○사업 예산이 전년 대비 38% 늘었는데, 전년 집행률은 61%였습니다. 증액 근거는 무엇입니까?")
+마지막에 **추가로 요구할 자료** 목록.
+
+참고: 지방재정365에는 의결된 금액만 있어 심사 중인 예산안(집행부 원안)은 나오지 않습니다. 원안 숫자는 예산안 책자로 확인해야 한다고 적어 주세요.
+
+${COMMON_RULES}
+`.trim()),
+  );
+
+  // D. 조례 발의
+  server.registerPrompt(
+    "ordinance_cost_reference",
+    {
+      title: "조례 비용추계 참고자료",
+      description: "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. korean-law MCP와 함께 씁니다.",
+      argsSchema: {
+        region: z.string().describe("발의하는 의회의 자치단체. 예: 도봉구"),
+        topic: z.string().describe("조례 취지. 예: 청년 월세 지원"),
+        keywords: z.string().optional().describe("세부사업명 검색어, 쉼표로 구분"),
+      },
+    },
+    ({ region, topic, keywords }) =>
+      msg(`
+'${topic}' 조례를 ${region}에서 발의하려 합니다. 비용추계 참고자료를 만들어 주세요.
+
+## 순서
+1. korean-law MCP로 같은 취지의 다른 자치단체 조례를 찾습니다(search_ordinance, ordinance_radar 등). 연결돼 있지 않으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다.
+2. 조례가 있는 자치단체 중 ${region}과 같은 광역이거나 규모가 비슷한 곳을 5~10곳 고릅니다.
+3. compare_regions(base='${region}', regions=[고른 곳], keywords=${keywords ? `'${keywords}'` : "주제에 맞는 검색어"})로 관련 세부사업 예산을 비교합니다.
+4. 금액이 잡힌 곳은 get_budget(region=그곳, keywords=검색어, group_by='세부사업')으로 실제 사업명을 확인해 취지가 맞는지 봅니다.
+
+## 결과물 양식
+### 조례 비용추계 참고자료: ${topic}
+| 자치단체 | 조례명(시행일) | 관련 세부사업 | 예산(억원) | 주민 1인당 | 기준일 |
+- 인구 대비로 ${region}에 적용하면 어느 범위인지 '참고 범위'로만 제시합니다(계산식 명시).
+- **한계**: 정확한 비용추계는 지원 대상 수, 단가, 시행 시기에 따라 달라 집행부나 의회사무국 협조가 필요합니다. 이 표는 참고 근거입니다.
+
+${COMMON_RULES}
+`.trim()),
+  );
+}

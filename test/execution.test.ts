@@ -56,3 +56,33 @@ describe("연속 저집행", () => {
     expect(lowStreaks(years, 0.5, 1e8)).toHaveLength(0);
   });
 });
+
+import { estimateCarry } from "../src/finance/execution.js";
+
+describe("이월·불용 추정", () => {
+  it("다음 해 (예산현액-최종예산)을 이월로, 나머지를 불용으로 본다", () => {
+    const cur = [
+      biz({ bizName: "하수관로", bizCd: "S", budget: 48.5e8, cash: 48.5e8, spent: 0 }),
+      biz({ bizName: "키즈카페", bizCd: "K", budget: 14.3e8, cash: 43.4e8, spent: 18e8 }),
+      biz({ bizName: "방학역", bizCd: "B", budget: 0, cash: 18.5e8, spent: 0 }),
+      biz({ bizName: "끝난 사업", bizCd: "E", budget: 5e8, cash: 5e8, spent: 4e8 }),
+    ];
+    const next = [
+      biz({ bizName: "하수관로", bizCd: "S", budget: 0, cash: 48.5e8, spent: 13e8 }),
+      biz({ bizName: "키즈카페", bizCd: "K", budget: 16e8, cash: 16e8, spent: 14.9e8 }),
+      biz({ bizName: "방학역", bizCd: "B", budget: 0, cash: 15.5e8, spent: 0 }),
+    ];
+    const m = estimateCarry(cur, next);
+    expect(m.get(cur[0]!)).toMatchObject({ carry: 48.5e8, lapse: 0 });
+    expect(m.get(cur[1]!)).toMatchObject({ carry: 0, lapse: 25.4e8 });
+    expect(m.get(cur[2]!)!.carry).toBeCloseTo(15.5e8);
+    expect(m.get(cur[2]!)!.lapse).toBeCloseTo(3e8);
+    expect(m.has(cur[3]!)).toBe(false);
+  });
+
+  it("이월 추정은 미집행액을 넘지 않는다", () => {
+    const cur = [biz({ bizName: "A", bizCd: "A", budget: 10e8, cash: 10e8, spent: 8e8 })];
+    const next = [biz({ bizName: "A", bizCd: "A", budget: 0, cash: 9e8, spent: 0 })];
+    expect(estimateCarry(cur, next).get(cur[0]!)).toMatchObject({ carry: 2e8, lapse: 0 });
+  });
+});

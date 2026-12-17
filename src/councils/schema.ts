@@ -6,6 +6,8 @@ import { z } from "zod";
  */
 export const CommitteeSchema = z.object({
   name: z.string(),
+  /** 소관 설명(국 이름 등) */
+  scope: z.string().optional(),
   /** 지방재정365 분야 코드(fld_cd), 예: "080" 사회복지 */
   fieldCodes: z.array(z.string()).default([]),
   /** 부서명에 이 문자열이 들어가면 소관으로 본다. 예: "복지정책과" */

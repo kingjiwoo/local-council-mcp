@@ -134,3 +134,64 @@ describe("get_execution", () => {
     expect(text).toContain("2년 연속");
   });
 });
+
+describe("상임위 필터", () => {
+  const d = deps({
+    "1120000:2025:20251231": [
+      rawRow({ dbiz_nm: "경로당 운영", dbiz_cd: "A", cpl_amt: 10e8, dept_nm: "어르신장애인과" }),
+      rawRow({ dbiz_nm: "구청사 보수", dbiz_cd: "B", cpl_amt: 5e8, dept_nm: "행정지원과" }),
+    ],
+    "1120000:2026:20261216": [
+      rawRow({ fyr: "2026", dbiz_nm: "경로당 운영", dbiz_cd: "A", cpl_amt: 12e8, dept_nm: "어르신장애인과" }),
+      rawRow({ fyr: "2026", dbiz_nm: "구청사 보수", dbiz_cd: "B", cpl_amt: 6e8, dept_nm: "행정지원과" }),
+    ],
+  });
+
+  it("복지건설위원회 소관만", async () => {
+    const { text } = await call(d, "get_budget", { region: "도봉구", committee: "복지건설", group_by: "부서" });
+    expect(text).toContain("도봉구의회 복지건설위원회 소관");
+    expect(text).toContain("어르신장애인과");
+    expect(text).not.toContain("행정지원과 |");
+    expect(text).toContain("도봉구의회 기본 조례");
+  });
+
+  it("없는 위원회, 대응표 없는 자치단체", async () => {
+    expect((await call(d, "get_budget", { region: "도봉구", committee: "교육위원회" })).text).toContain("찾지 못했습니다");
+    expect((await call(d, "get_budget", { region: "강북구", committee: "복지" })).text).toContain("대응표가 아직 없습니다");
+  });
+});
+
+describe("프롬프트와 리소스", () => {
+  async function client() {
+    const server = createServer(deps({}));
+    const c = new Client({ name: "t", version: "0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(a), c.connect(b)]);
+    return c;
+  }
+
+  it("업무 프롬프트 4개", async () => {
+    const c = await client();
+    const { prompts } = await c.listPrompts();
+    expect(prompts.map((p) => p.name).sort()).toEqual(["budget_questions", "data_request", "ordinance_cost_reference", "speech_evidence"]);
+    const p = await c.getPrompt({ name: "data_request", arguments: { region: "도봉구", committee: "복지건설위원회" } });
+    const t = (p.messages[0]!.content as { text: string }).text;
+    expect(t).toContain("get_execution(region='도봉구', committee='복지건설위원회')");
+    expect(t).toContain("지방자치법 제48조");
+    expect(t).toContain("확인하지 못함");
+    await c.close();
+  });
+
+  it("용어, 한계, 의회 대응표 리소스", async () => {
+    const c = await client();
+    const g = await c.readResource({ uri: "council://glossary" });
+    expect((g.contents[0] as { text: string }).text).toContain("예산현액");
+    const l = await c.readResource({ uri: "council://data-limits" });
+    expect((l.contents[0] as { text: string }).text).toContain("불용액과 다음 해 이월액");
+    const { resources } = await c.listResources();
+    expect(resources.map((r) => r.uri)).toContain("council://councils/dobong");
+    const d = await c.readResource({ uri: "council://councils/dobong" });
+    expect((d.contents[0] as { text: string }).text).toContain("복지건설위원회");
+    await c.close();
+  });
+});
