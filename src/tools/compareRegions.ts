@@ -1,0 +1,183 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import { applyFilter, describeFilter, inScope, sum } from "../finance/analyze.js";
+import type { YearData } from "../finance/data.js";
+import { DATASETS } from "../lofin/datasets.js";
+import type { Region } from "../regions/types.js";
+import { DATA_LIMITS, formatEok, josa, formatPct, formatRate, formatYmd, SOURCE_NAME, table, UNAVAILABLE_PREFIX } from "../format.js";
+import type { ServerDeps } from "../server.js";
+import { mapLimit, pickRegion, text } from "./common.js";
+import { filterInputs, toFilter } from "./getBudget.js";
+
+interface RegionStat {
+  region: Region;
+  status: "ok" | "empty" | "unavailable";
+  reason?: string;
+  asOf?: string;
+  target: number;
+  total: number;
+  share: number;
+  perCapita: number;
+  prevTarget?: number;
+  rate?: number;
+  count: number;
+}
+
+const SORT_KEYS = ["비중", "금액", "1인당", "증감률"] as const;
+
+export function registerCompareRegions(server: McpServer, deps: ServerDeps): void {
+  server.registerTool(
+    "compare_regions",
+    {
+      title: "자치단체 비교",
+      description: [
+        "여러 자치단체의 같은 분야·부문·사업 예산을 나란히 비교합니다. 금액, 전체 예산 중 비중, 주민 1인당 금액, 전년 대비 증감률과 순위를 표로 돌려줍니다.",
+        "비교 대상은 regions로 직접 주거나, base를 주고 group으로 고릅니다: 'peers'(인구가 비슷한 유사 자치단체, 기본), 'province_all'(같은 광역의 모든 기초, 예: 서울 25개 구).",
+        "주제(청년, 돌봄, 주차 등)는 keywords로 세부사업명을 검색합니다. 사업명 기준이라 이름이 다른 사업은 빠지거나 섞일 수 있으니 결과에 그 한계를 밝히세요.",
+        "광역과 기초를 섞어 비교하지 마세요. 순위는 사실로만 전하고 우열을 평가하지 마세요.",
+        DATA_LIMITS,
+      ].join(" "),
+      inputSchema: {
+        base: z.string().optional().describe("기준 자치단체. 예: '도봉구'. 표에서 굵게 표시"),
+        regions: z.array(z.string()).max(30).optional().describe("비교할 자치단체를 직접 지정. 주면 group은 무시"),
+        group: z.enum(["peers", "province_all"]).default("peers").describe("base 기준 비교 묶음"),
+        peer_count: z.number().int().min(1).max(16).default(5),
+        year: z.number().int().min(2016).optional().describe("회계연도. 생략하면 올해"),
+        ...filterInputs,
+        sort_by: z.enum(SORT_KEYS).default("비중"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      // 1) 비교 대상 정하기
+      let base: Region | undefined;
+      if (args.base) {
+        const p = pickRegion(deps.regions, args.base);
+        if ("message" in p) return text(p.message, true);
+        base = p.region;
+      }
+      let targets: Region[];
+      let basis: string;
+      let caution: string | undefined;
+      if (args.regions?.length) {
+        targets = [];
+        for (const q of args.regions) {
+          const p = pickRegion(deps.regions, q);
+          if ("message" in p) return text(p.message, true);
+          targets.push(p.region);
+        }
+        if (base && !targets.some((t) => t.lafCd === base!.lafCd)) targets.unshift(base);
+        basis = "지정한 자치단체";
+      } else if (base) {
+        if (args.group === "province_all") {
+          if (base.level === "광역") {
+            targets = deps.regions.all.filter((r) => r.level === "광역");
+            basis = "전국 광역자치단체 17곳";
+          } else {
+            targets = deps.regions.localsOf(base.provinceCd);
+            basis = `${deps.regions.get(base.provinceCd)?.name ?? ""}의 모든 기초자치단체 ${targets.length}곳`;
+          }
+        } else {
+          const g = deps.regions.peers(base, args.peer_count);
+          targets = [base, ...g.peers.map((p) => p.region)];
+          basis = g.basis;
+          caution = g.caution;
+        }
+      } else {
+        return text("base 또는 regions 중 하나는 있어야 합니다.", true);
+      }
+      targets = [...new Map(targets.map((t) => [t.lafCd, t])).values()];
+      const levels = new Set(targets.map((t) => t.level));
+      if (levels.size > 1) caution = (caution ? caution + " " : "") + "광역과 기초가 섞여 있어 규모와 비중을 그대로 비교하기 어렵습니다.";
+      if (targets.some((t) => t.level === "광역") && !caution) caution = deps.regions.peers(targets[0]!, 1).caution;
+
+      // 2) 자료 받기
+      const year = args.year ?? deps.finance.currentYear();
+      const filter = toFilter(args);
+      const stats = await mapLimit(targets, 6, async (region): Promise<RegionStat> => {
+        const [cur, prev] = await Promise.all([deps.finance.year(region.lafCd, year), deps.finance.year(region.lafCd, year - 1)]);
+        return statOf(region, cur, prev, filter);
+      });
+
+      // 3) 표
+      const ok = stats.filter((s) => s.status === "ok");
+      const failed = stats.filter((s) => s.status !== "ok");
+      const key = (s: RegionStat): number =>
+        args.sort_by === "금액" ? s.target : args.sort_by === "1인당" ? s.perCapita : args.sort_by === "증감률" ? (s.rate ?? -Infinity) : s.share;
+      ok.sort((a, b) => key(b) - key(a));
+
+      const out: string[] = [];
+      const title = describeFilter(filter);
+      out.push(`## ${year}년 자치단체 비교: ${title}`);
+      out.push("", `- 비교 대상: ${basis}`, `- 정렬: ${args.sort_by} 높은 순`);
+      const asOfs = [...new Set(ok.map((s) => s.asOf!))].sort();
+      if (asOfs.length) out.push(`- 기준일: ${asOfs.length === 1 ? formatYmd(asOfs[0]!) : `${formatYmd(asOfs[0]!)} ~ ${formatYmd(asOfs.at(-1)!)}`}`);
+
+      if (ok.length) {
+        out.push(
+          "",
+          table(
+            ["순위", "자치단체", "대상 예산", "전체 예산", "비중", "주민 1인당", "전년 대비", "사업 수"],
+            ok.map((s, i) => {
+              const name = base && s.region.lafCd === base.lafCd ? `**${s.region.name}**` : s.region.name;
+              return [
+                String(i + 1),
+                name,
+                formatEok(s.target),
+                formatEok(s.total),
+                formatPct(s.share),
+                `${Math.round(s.perCapita).toLocaleString("ko-KR")}원`,
+                s.rate === undefined ? "-" : formatRate(s.rate),
+                String(s.count),
+              ];
+            }),
+          ),
+        );
+        const shares = ok.map((s) => s.share).sort((a, b) => a - b);
+        const median = shares.length % 2 ? shares[(shares.length - 1) / 2]! : (shares[shares.length / 2 - 1]! + shares[shares.length / 2]!) / 2;
+        const b = base ? ok.findIndex((s) => s.region.lafCd === base!.lafCd) : -1;
+        const summary = [`비교 대상 ${ok.length}곳의 비중 중앙값은 ${formatPct(median)}입니다.`];
+        if (b >= 0) summary.push(`${josa(base!.name, "은", "는")} ${args.sort_by} 기준 ${ok.length}곳 중 ${b + 1}위입니다.`);
+        out.push("", summary.join(" "));
+      }
+      if (failed.length) {
+        out.push(
+          "",
+          "**자료를 받지 못한 곳**",
+          ...failed.map((s) => `- ${s.region.name}: ${s.status === "unavailable" ? UNAVAILABLE_PREFIX : "해당 데이터 없음"} (${s.reason})`),
+        );
+      }
+
+      out.push("", "용어: 대상 예산=조건에 맞는 세부사업의 최종예산 합계, 전체 예산=같은 회계 범위의 전체 세출, 비중=대상÷전체, 주민 1인당=대상÷인구.");
+      if (filter.keywords?.length) out.push("주의: 주제는 세부사업명 검색으로 모았습니다. 같은 성격이라도 사업명에 검색어가 없으면 빠지고, 검색어가 들어간 다른 성격의 사업이 섞일 수 있습니다.");
+      if (caution) out.push(`주의: ${caution}`);
+      out.push(
+        "",
+        `출처: ${SOURCE_NAME} 「${DATASETS.QWGJK.name}」${asOfs.length ? `, ${formatYmd(asOfs.at(-1)!)} 기준` : ""}. 인구: ${deps.regions.table.source}.`,
+        `금액: 최종예산(당초예산에 추경 반영), 억원. ${DATA_LIMITS}`,
+      );
+      return text(out.join("\n"));
+    },
+  );
+}
+
+export function statOf(region: Region, cur: YearData, prev: YearData, filter: ReturnType<typeof toFilter>): RegionStat {
+  const base = { region, target: 0, total: 0, share: NaN, perCapita: NaN, count: 0 };
+  if (cur.kind !== "ok") return { ...base, status: cur.kind, reason: cur.reason };
+  const rows = applyFilter(cur.rows, filter);
+  const target = sum(rows).budget;
+  const total = sum(cur.rows.filter((r) => inScope(r.acctType, filter.scope))).budget;
+  const prevTarget = prev.kind === "ok" ? sum(applyFilter(prev.rows, filter)).budget : undefined;
+  return {
+    region,
+    status: "ok",
+    asOf: cur.asOf,
+    target,
+    total,
+    share: total ? target / total : NaN,
+    perCapita: target / region.population,
+    prevTarget,
+    rate: prevTarget === undefined ? undefined : prevTarget === 0 ? (target === 0 ? 0 : Infinity) : target / prevTarget - 1,
+    count: rows.length,
+  };
+}

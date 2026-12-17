@@ -1,0 +1,161 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+import {
+  applyFilter,
+  describeFilter,
+  groupSum,
+  matchYears,
+  notableChanges,
+  sum,
+  type BizChange,
+  type Filter,
+  type GroupBy,
+  type Scope,
+} from "../finance/analyze.js";
+import { DATASETS } from "../lofin/datasets.js";
+import { DATA_LIMITS, formatDiffEok, formatEok, formatPct, formatRate, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
+import type { ServerDeps } from "../server.js";
+import { pickRegion, text } from "./common.js";
+
+export const filterInputs = {
+  scope: z
+    .enum(["일반+특별", "일반회계", "전체"])
+    .default("일반+특별")
+    .describe("회계 범위. 기본은 일반회계+특별회계(기금 제외). '전체'는 기금까지 포함해 합계가 부풀 수 있음"),
+  field: z.string().optional().describe("분야 이름 일부 또는 코드. 예: '사회복지', '080', '문화및관광'"),
+  part: z.string().optional().describe("부문 이름 일부. 예: '노인', '보육', '주택'"),
+  keywords: z
+    .array(z.string())
+    .optional()
+    .describe("세부사업명에 들어간 단어(하나라도 포함). 띄어쓰기 무시. 예: ['청년'], ['주차', '공영주차']"),
+  exclude: z.array(z.string()).optional().describe("세부사업명에서 제외할 단어"),
+};
+
+export function toFilter(a: { scope: Scope; field?: string; part?: string; keywords?: string[]; exclude?: string[] }): Filter {
+  return { scope: a.scope, field: a.field, part: a.part, keywords: a.keywords, exclude: a.exclude };
+}
+
+export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
+  server.registerTool(
+    "get_budget",
+    {
+      title: "세출예산 조회",
+      description: [
+        "자치단체의 한 해 세출예산을 분야·부문·부서·회계·세부사업별로 묶어 전년과 비교합니다.",
+        "전년 대비 신규·급증(+50% 이상)·급감(-30% 이하)·전년에만 있던 세부사업(1억원 이상)도 함께 뽑습니다.",
+        "금액은 최종예산(당초+추경 반영)이며 억원으로 표기합니다. 올해는 가장 최근 기준일(보통 어제) 자료입니다.",
+        "한계: 확정된 금액만 있습니다. 집행부 원안 대비 의회의 삭감·증액, 당초예산과 추경의 구분, 동(洞) 단위 배분은 알 수 없습니다. 교육청 예산은 범위 밖입니다.",
+        "변동은 '확인해 볼 만한 지점'으로만 제시하고 평가하지 마세요. 사업 코드가 바뀐 경우 신규/전년만으로 잘못 잡힐 수 있으니 단정하지 마세요.",
+      ].join(" "),
+      inputSchema: {
+        region: z.string().describe("자치단체 이름 또는 코드. 예: '도봉구', '서울특별시'"),
+        year: z.number().int().min(2016).optional().describe("회계연도. 생략하면 올해"),
+        group_by: z.enum(["분야", "부문", "부서", "회계", "세부사업"]).default("분야"),
+        ...filterInputs,
+        top: z.number().int().min(3).max(100).default(15).describe("표에 보일 최대 행 수. 나머지는 '그 밖'으로 합칩니다"),
+        compare_prev: z.boolean().default(true).describe("전년과 비교할지"),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      const picked = pickRegion(deps.regions, args.region);
+      if ("message" in picked) return text(picked.message, true);
+      const region = picked.region;
+      const year = args.year ?? deps.finance.currentYear();
+      const filter = toFilter(args);
+
+      const [cur, prev] = await Promise.all([
+        deps.finance.year(region.lafCd, year),
+        args.compare_prev ? deps.finance.year(region.lafCd, year - 1) : Promise.resolve(undefined),
+      ]);
+      if (cur.kind !== "ok") {
+        const head = cur.kind === "unavailable" ? UNAVAILABLE_PREFIX : "해당 데이터 없음";
+        return text(`${head}: ${region.name} ${year}년 세출예산. ${cur.reason}`, cur.kind === "unavailable");
+      }
+
+      const rows = applyFilter(cur.rows, filter);
+      const prevRows = prev?.kind === "ok" ? applyFilter(prev.rows, filter) : undefined;
+      const out: string[] = [];
+      out.push(`## ${region.name} ${year}년 세출예산 (${args.group_by}별)`);
+      out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${year === deps.finance.currentYear() ? " (회계연도 진행 중, 추경에 따라 바뀜)" : ""}`);
+      if (prev && prev.kind !== "ok") out.push(`- 전년(${year - 1}) 자료: ${prev.kind === "unavailable" ? UNAVAILABLE_PREFIX : "없음"} (${prev.reason})`);
+      if (prev?.kind === "ok") out.push(`- 전년 기준일: ${formatYmd(prev.asOf)}`);
+
+      if (rows.length === 0) {
+        out.push("", "조건에 맞는 세부사업이 없습니다. 분야·키워드 표기를 바꿔 다시 조회해 보세요(사업명 기준 검색이라 표현이 다르면 빠질 수 있음).");
+        out.push("", sourceLine(DATASETS.QWGJK.name, cur.asOf));
+        return text(out.join("\n"));
+      }
+
+      const total = sum(rows);
+      const groups = groupSum(rows, args.group_by as GroupBy);
+      const prevGroups = prevRows ? groupSum(prevRows, args.group_by as GroupBy) : undefined;
+      const sorted = [...groups].sort((a, b) => b[1].budget - a[1].budget);
+      const shown = sorted.slice(0, args.top);
+      const rest = sorted.slice(args.top);
+
+      const header = ["항목", "예산", "비중"];
+      if (prevGroups) header.push("전년", "증감", "증감률");
+      header.push("사업 수");
+      const line = (name: string, b: number, count: number, p?: number) => {
+        const r = [name, formatEok(b), formatPct(total.budget ? b / total.budget : NaN)];
+        if (prevGroups) r.push(p === undefined ? "-" : formatEok(p), p === undefined ? "-" : formatDiffEok(b - p), p === undefined ? "신규" : formatRate(p ? b / p - 1 : Infinity));
+        r.push(String(count));
+        return r;
+      };
+      const body = shown.map(([k, t]) => line(k, t.budget, t.count, prevGroups?.get(k)?.budget));
+      if (rest.length) {
+        const rb = rest.reduce((s, [, t]) => s + t.budget, 0);
+        const rc = rest.reduce((s, [, t]) => s + t.count, 0);
+        const rp = prevGroups ? rest.reduce((s, [k]) => s + (prevGroups.get(k)?.budget ?? 0), 0) : undefined;
+        body.push(line(`그 밖 ${rest.length}개`, rb, rc, rp));
+      }
+      const prevTotal = prevRows ? sum(prevRows).budget : undefined;
+      body.push(line("**합계**", total.budget, total.count, prevTotal));
+      out.push("", table(header, body));
+
+      // 재원 구성
+      out.push(
+        "",
+        `재원: 국비 ${formatEok(total.natl)}, ${region.level === "기초" ? "시도비" : "시도비"} ${formatEok(total.prov)}, ${region.level === "기초" ? "자체(시군구비)" : "자체"} ${formatEok(total.local)}, 기타 ${formatEok(total.etc)}`,
+      );
+
+      if (prevRows) {
+        const changes = matchYears(rows, prevRows);
+        const n = notableChanges(changes);
+        const section = (title: string, list: BizChange[]) => {
+          if (!list.length) return;
+          out.push("", `**${title}**`, "");
+          out.push(
+            table(
+              ["세부사업", "부서", `${year}`, `${year - 1}`, "증감률"],
+              list.map((c) => [
+                (c.cur ?? c.prev)!.bizName,
+                (c.cur ?? c.prev)!.deptName,
+                c.cur ? formatEok(c.cur.budget) : "-",
+                c.prev ? formatEok(c.prev.budget) : "-",
+                c.cur && c.prev ? formatRate(c.rate) : c.cur ? "신규" : "전년만",
+              ]),
+            ),
+          );
+        };
+        out.push("", `### 전년 대비 눈에 띄는 세부사업 (1억원 이상, 확인해 볼 만한 지점)`);
+        section("신규 편성", n.newBiz);
+        section("급증 (+50% 이상)", n.surged);
+        section("급감 (-30% 이하)", n.cut);
+        section("전년에만 있던 사업", n.dropped);
+        if (!n.newBiz.length && !n.surged.length && !n.cut.length && !n.dropped.length) out.push("", "기준에 해당하는 사업이 없습니다.");
+        const byName = changes.filter((c) => c.match === "이름").length;
+        out.push(
+          "",
+          `사업 매칭: 세부사업 코드가 같은 사업끼리 비교하고, 코드가 바뀐 사업 ${byName}개는 회계·부서·사업명이 같으면 같은 사업으로 봤습니다. ` +
+            "그래도 '신규'나 '전년만'으로 잡힌 사업은 명칭·부서 변경일 수 있으니 집행부에 확인이 필요합니다.",
+        );
+      }
+
+      out.push("", sourceLine(DATASETS.QWGJK.name, cur.asOf) + (prev?.kind === "ok" ? `, 전년 ${formatYmd(prev.asOf)} 기준` : ""));
+      out.push(`금액: 최종예산(당초예산에 추경 반영), 억원. ${DATA_LIMITS}`);
+      return text(out.join("\n"));
+    },
+  );
+}
