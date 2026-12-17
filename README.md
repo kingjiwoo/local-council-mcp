@@ -10,7 +10,7 @@
 1. 아래 커넥터 주소를 복사합니다.
 
    ```
-   https://(배포 후 기입)/mcp
+   https://local-council-mcp.vercel.app/mcp
    ```
 
 2. Claude 앱에서 **설정 → 커넥터 → 사용자 지정 커넥터 추가**를 누르고, 이름(예: 지방의회 MCP)과 주소를 붙여 넣어 저장합니다.
@@ -110,6 +110,8 @@ npx vercel deploy --prod
 - `/mcp`: MCP 엔드포인트(Streamable HTTP, 상태 없음, POST)
 - `/`: 상태 확인(인증키 설정 여부 포함, 키 값은 노출하지 않음)
 - IP당 분당 60회 제한(`RATE_LIMIT_PER_MIN`으로 조정)
+- 함수 리전은 서울(`icn1`)로 고정합니다. 지방재정365는 해외 리전에서 호출하면 연결되지 않습니다.
+- `framework: null`로 둡니다. Vercel이 `src/server.ts` 같은 파일명을 서버 진입점으로 자동 인식하지 않도록 MCP 서버 모듈은 `src/mcp-server.ts`로 둡니다.
 
 Claude Code에 로컬로 붙이기:
 

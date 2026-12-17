@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Region } from "../regions/types.js";
-import type { ServerDeps } from "../server.js";
+import type { ServerDeps } from "../mcp-server.js";
 
 export function registerResolveRegion(server: McpServer, deps: ServerDeps): void {
   server.registerTool(

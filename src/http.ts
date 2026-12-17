@@ -2,7 +2,7 @@ import "dotenv/config";
 import { createServer as createHttpServer } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { config } from "./config.js";
-import { createServer, defaultDeps } from "./server.js";
+import { createServer, defaultDeps } from "./mcp-server.js";
 
 /**
  * 원격 MCP(Streamable HTTP, 상태 없음). 의원은 이 주소를 Claude 커넥터로 붙인다.

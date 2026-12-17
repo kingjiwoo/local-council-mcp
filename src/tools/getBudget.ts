@@ -14,7 +14,7 @@ import {
 } from "../finance/analyze.js";
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatDiffEok, formatEok, formatPct, formatRate, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
-import type { ServerDeps } from "../server.js";
+import type { ServerDeps } from "../mcp-server.js";
 import { committeeScope, pickRegion, text } from "./common.js";
 
 export const filterInputs = {

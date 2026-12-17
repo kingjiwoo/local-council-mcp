@@ -1,7 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
-import { createServer, defaultDeps, SERVER_NAME } from "../src/server.js";
+import { createServer, defaultDeps, SERVER_NAME } from "../src/mcp-server.js";
 
 describe("MCP 서버", () => {
   it("클라이언트가 연결하면 서버 이름과 사용 지침을 받는다", async () => {

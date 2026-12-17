@@ -1,6 +1,6 @@
 import { ResourceTemplate, type McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { DATA_LIMITS } from "./format.js";
-import type { ServerDeps } from "./server.js";
+import type { ServerDeps } from "./mcp-server.js";
 import { EXECUTION_LIMITS } from "./tools/getExecution.js";
 
 /** 의원이 질의서·보도자료에 그대로 쓸 수 있는 짧은 용어 설명 */
