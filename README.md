@@ -1,3 +1,5 @@
+<p align="center"><img src="public/icon.png" alt="지방의회 MCP" width="160"></p>
+
 # 지방의회 MCP
 
 구의원·시의원의 의정활동(예산 심의, 결산 심사, 행정사무감사)을 돕는 MCP 서버입니다.
