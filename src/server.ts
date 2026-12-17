@@ -8,6 +8,7 @@ import { FinanceData } from "./finance/data.js";
 import { RegionIndex } from "./regions/index.js";
 import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
+import { registerGetExecution } from "./tools/getExecution.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
 
 export const SERVER_NAME = "지방의회 MCP";
@@ -51,5 +52,6 @@ export function createServer(deps: ServerDeps): McpServer {
   registerResolveRegion(server, deps);
   registerGetBudget(server, deps);
   registerCompareRegions(server, deps);
+  registerGetExecution(server, deps);
   return server;
 }
