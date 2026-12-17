@@ -73,3 +73,27 @@ export function lowStreaks(years: [number, BizRow[]][], threshold: number, minCa
     .filter((c) => c.history.every(([, r]) => r.cash >= minCash && execRate(r) < threshold))
     .sort((a, b) => unspent(b.latest) - unspent(a.latest));
 }
+
+export interface CarryInfo {
+  /** 다음 해로 넘어간 것으로 보이는 금액(추정) */
+  carry: number;
+  /** 미집행액 - 이월 추정 = 불용 추정 */
+  lapse: number;
+  next: BizRow;
+}
+
+/**
+ * 이월 추정. 다음 해 같은 사업(코드 → 이름 순 매칭)의 예산현액이 최종예산보다 큰 금액은
+ * 전년도에서 넘어온 이월액 등으로 볼 수 있다. 미집행액을 넘지 않게 자른다.
+ * 현액과 최종예산의 차이에는 이월 외 요인이 섞일 수 있어 '추정'으로만 쓴다.
+ */
+export function estimateCarry(cur: BizRow[], next: BizRow[]): Map<BizRow, CarryInfo> {
+  const out = new Map<BizRow, CarryInfo>();
+  for (const m of matchYears(next, cur)) {
+    if (!m.cur || !m.prev) continue;
+    const u = unspent(m.prev);
+    const carry = Math.min(u, Math.max(0, m.cur.cash - m.cur.budget));
+    out.set(m.prev, { carry, lapse: u - carry, next: m.cur });
+  }
+  return out;
+}

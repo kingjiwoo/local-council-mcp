@@ -34,3 +34,28 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Pr
   await Promise.all(workers);
   return out;
 }
+
+/** 상임위 이름 → 소관 부서·분야. 의회 설정이 없으면 안내를 돌려준다. */
+export function committeeScope(
+  councils: Map<string, import("../councils/schema.js").Council>,
+  region: Region,
+  name: string,
+): { departments: string[]; fieldCodes: string[]; label: string; note?: string } | { message: string } {
+  const council = [...councils.values()].find((c) => c.lafCd === region.lafCd);
+  if (!council) {
+    return { message: `${region.name}의 상임위 소관 대응표가 아직 없습니다. committee 없이 분야(field)나 부서 기준으로 조회하세요.` };
+  }
+  const q = name.replace(/\s+/g, "");
+  const found = council.committees.filter((c) => c.name.replace(/\s+/g, "").includes(q));
+  if (found.length !== 1) {
+    const list = council.committees.map((c) => c.name).join(", ");
+    return { message: `${council.name}에서 '${name}' 위원회를 ${found.length ? "하나로 정하지" : "찾지"} 못했습니다. 상임위: ${list || "(대응표 없음)"}` };
+  }
+  const c = found[0]!;
+  return {
+    departments: c.departments,
+    fieldCodes: c.fieldCodes,
+    label: `${council.name} ${c.name} 소관${c.scope ? `(${c.scope})` : ""}`,
+    note: council.mappingNote,
+  };
+}

@@ -2,15 +2,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { applyFilter, describeFilter, groupSum, type GroupBy } from "../finance/analyze.js";
 import type { BizRow, YearData } from "../finance/data.js";
-import { execRate, largestUnspent, lowestRate, lowStreaks, unspent } from "../finance/execution.js";
+import { estimateCarry, execRate, largestUnspent, lowestRate, lowStreaks, unspent, type CarryInfo } from "../finance/execution.js";
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatEok, formatPct, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../server.js";
-import { pickRegion, text } from "./common.js";
+import { committeeScope, pickRegion, text } from "./common.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
 export const EXECUTION_LIMITS =
-  "미집행액(예산현액-집행액)은 불용액과 다음 해 이월액이 합쳐진 금액입니다. 지방재정365는 둘을 나눠 주지 않으므로, 불용·이월 구분과 사유는 결산서나 집행부 자료요구로 확인해야 합니다. " +
+  "미집행액(예산현액-집행액)은 불용액과 다음 해 이월액이 합쳐진 금액입니다. 지방재정365는 둘을 나눠 주지 않습니다. " +
+  "이 서버의 '이월 추정'은 다음 해 같은 사업의 예산현액이 최종예산보다 큰 금액이고, '불용 추정'은 미집행액에서 이를 뺀 금액입니다. 사업 코드가 바뀌었거나 이월 외 요인이 섞이면 틀릴 수 있으므로 결산서의 명시이월·사고이월·불용액으로 확인해야 합니다. " +
   "집행액은 해당 기준일까지 지방재정365에 반영된 금액으로, 결산서의 확정 금액과 다를 수 있습니다.";
 
 export function registerGetExecution(server: McpServer, deps: ServerDeps): void {
@@ -31,6 +32,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         threshold: z.number().min(0.05).max(1).default(0.5).describe("저집행 기준 집행률(0~1). 기본 0.5 = 50% 미만"),
         min_cash_eok: z.number().min(0).default(1).describe("예산현액 이 금액(억원) 이상인 사업만 목록에 넣음"),
         group_by: z.enum(["분야", "부문", "부서", "회계"]).default("분야"),
+        committee: z.string().optional().describe("상임위 이름. 주면 그 위원회 소관 부서의 사업만"),
         ...filterInputs,
         limit: z.number().int().min(3).max(30).default(10),
       },
@@ -44,9 +46,21 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
       const year = args.year ?? current - 1;
       const filter = toFilter(args);
       const minCash = args.min_cash_eok * 1e8;
+      let committeeNote: string | undefined;
+      if (args.committee) {
+        const cs = committeeScope(deps.councils, region, args.committee);
+        if ("message" in cs) return text(cs.message, true);
+        filter.departments = cs.departments;
+        filter.fieldCodes = cs.fieldCodes;
+        filter.label = cs.label;
+        committeeNote = cs.note;
+      }
 
       const yearList = Array.from({ length: args.lookback_years }, (_, i) => year - args.lookback_years + 1 + i).filter((y) => y >= 2016);
-      const datas: YearData[] = await Promise.all(yearList.map((y) => deps.finance.year(region.lafCd, y)));
+      const [datas, nextData] = await Promise.all([
+        Promise.all(yearList.map((y) => deps.finance.year(region.lafCd, y))) as Promise<YearData[]>,
+        year + 1 <= current ? deps.finance.year(region.lafCd, year + 1) : Promise.resolve(undefined),
+      ]);
       const cur = datas.at(-1)!;
       if (cur.kind !== "ok") {
         const head = cur.kind === "unavailable" ? UNAVAILABLE_PREFIX : "해당 데이터 없음";
@@ -78,11 +92,36 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         ),
       );
 
-      const bizTable = (list: BizRow[]) =>
-        table(
-          ["세부사업", "부서", "예산현액", "집행액", "집행률", "미집행액"],
-          list.map((r) => [r.bizName, r.deptName, formatEok(r.cash), formatEok(r.spent), formatPct(execRate(r)), formatEok(unspent(r))]),
+      // 이월·불용 추정: 다음 해 자료가 있을 때만
+      const carry: Map<BizRow, CarryInfo> | undefined = nextData?.kind === "ok" ? estimateCarry(rows, nextData.rows) : undefined;
+      if (carry) {
+        let c = 0;
+        for (const r of rows) c += carry.get(r)?.carry ?? 0;
+        const u = unspent(tot);
+        out.push(
+          "",
+          `미집행액 ${formatEok(u)} 중 ${year + 1}년으로 넘어간 것으로 보이는 금액(이월 추정)은 ${formatEok(c)}, 나머지 ${formatEok(Math.max(0, u - c))}은 불용 추정입니다. ` +
+            `(${year + 1}년 ${formatYmd(nextData!.kind === "ok" ? nextData!.asOf : "")} 기준 자료로 추정, 결산서로 확인 필요)`,
         );
+      } else if (nextData && nextData.kind !== "ok") {
+        out.push("", `이월·불용 추정: ${year + 1}년 자료 ${nextData.kind === "unavailable" ? UNAVAILABLE_PREFIX : "없음"}이라 추정하지 않았습니다.`);
+      }
+
+      const bizTable = (list: BizRow[]) => {
+        const head = ["세부사업", "부서", "예산현액", "집행액", "집행률", "미집행액"];
+        if (carry) head.push("이월 추정", "불용 추정", `${year + 1} 집행`);
+        return table(
+          head,
+          list.map((r) => {
+            const row = [r.bizName, r.deptName, formatEok(r.cash), formatEok(r.spent), formatPct(execRate(r)), formatEok(unspent(r))];
+            if (carry) {
+              const ci = carry.get(r);
+              row.push(ci ? formatEok(ci.carry) : "확인 못함", ci ? formatEok(ci.lapse) : "확인 못함", ci ? formatEok(ci.next.spent) : "-");
+            }
+            return row;
+          }),
+        );
+      };
       const opts = { minCash, limit: args.limit };
 
       // 2) 집행률 낮은 사업
@@ -112,7 +151,9 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         out.push("", "비교할 수 있는 해가 2년 미만이라 연속 저집행을 볼 수 없습니다.");
       } else {
         const streaks = lowStreaks(
-          okYears.map(([y, d]) => [y, applyFilter(d.rows, filter)] as [number, BizRow[]]),
+          // 상임위(부서) 필터는 최근 해에만 건다. 과거 해는 조직 개편으로 부서명이 달라 사업이 빠질 수 있어,
+          // 회계 범위·분야·키워드만 걸고 사업 코드·이름으로 이어 붙인다.
+          okYears.map(([y, d], i) => [y, applyFilter(d.rows, i === okYears.length - 1 ? filter : { ...filter, departments: undefined, fieldCodes: undefined })] as [number, BizRow[]]),
           args.threshold,
           minCash,
         ).slice(0, args.limit);
@@ -139,6 +180,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
       out.push("", "예비비는 쓰지 않고 남기는 것이 정상이라 사업 목록에서 뺐습니다(분야별 표에는 포함).");
       out.push("", "위 목록은 평가가 아니라 자료요구로 사유를 확인해 볼 만한 지점입니다.");
       out.push("", `${sourceLine(DATASETS.QWGJK.name, cur.asOf)}. 과거 연도는 각 해 12월 31일 기준.`);
+      if (committeeNote) out.push(`대응표 근거: ${committeeNote}`);
       out.push(`금액: 억원. ${EXECUTION_LIMITS} ${DATA_LIMITS}`);
       return text(out.join("\n"));
     },

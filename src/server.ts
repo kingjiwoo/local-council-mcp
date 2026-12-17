@@ -5,7 +5,9 @@ import { config } from "./config.js";
 import { DATA_LIMITS } from "./format.js";
 import { LofinClient } from "./lofin/client.js";
 import { FinanceData } from "./finance/data.js";
+import { registerPrompts } from "./prompts.js";
 import { RegionIndex } from "./regions/index.js";
+import { registerResources } from "./resources.js";
 import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
 import { registerGetExecution } from "./tools/getExecution.js";
@@ -20,6 +22,7 @@ const INSTRUCTIONS = [
   "도구가 '확인하지 못함'을 돌려주면 '없다'고 말하지 말고 확인하지 못했다고 전하세요.",
   "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
   DATA_LIMITS,
+  "의원 업무 결과물은 프롬프트(speech_evidence 발언 근거, data_request 자료요구서, budget_questions 질의서, ordinance_cost_reference 조례 비용참고)에서 시작할 수 있습니다. 용어는 council://glossary를 참고하세요.",
   "조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
 ].join("\n");
 
@@ -53,5 +56,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerGetBudget(server, deps);
   registerCompareRegions(server, deps);
   registerGetExecution(server, deps);
+  registerResources(server, deps);
+  registerPrompts(server);
   return server;
 }

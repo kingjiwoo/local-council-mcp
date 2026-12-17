@@ -17,7 +17,7 @@ export interface Filter {
   field?: string;
   /** 부문 이름 일부. 예: "노인", "보육" */
   part?: string;
-  /** 부서 이름 일부. 예: "복지정책과" */
+  /** 부서 이름(정확히 일치). 예: "복지정책과" */
   departments?: string[];
   /** 분야 코드 목록(상임위 대응표에서 옴) */
   fieldCodes?: string[];
@@ -25,6 +25,8 @@ export interface Filter {
   keywords?: string[];
   /** 세부사업명에서 뺄 단어 */
   exclude?: string[];
+  /** 설명에 쓸 이름(예: 상임위 소관) */
+  label?: string;
 }
 
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -45,7 +47,7 @@ export function applyFilter(rows: BizRow[], f: Filter): BizRow[] {
     if (f.part && !squash(r.partName).includes(squash(f.part))) return false;
     if (f.fieldCodes?.length || f.departments?.length) {
       const byField = f.fieldCodes?.includes(r.fieldCd) ?? false;
-      const byDept = f.departments?.some((d) => r.deptName.includes(d)) ?? false;
+      const byDept = f.departments?.includes(r.deptName) ?? false;
       if (!byField && !byDept) return false;
     }
     const name = squash(r.bizName);
@@ -186,7 +188,8 @@ export function describeFilter(f: Filter): string {
   const parts = [SCOPE_NOTE[f.scope]];
   if (f.field) parts.push(`분야 '${f.field}'`);
   if (f.part) parts.push(`부문 '${f.part}'`);
-  if (f.fieldCodes?.length || f.departments?.length) parts.push("상임위 소관");
+  if (f.label) parts.push(f.label);
+  else if (f.fieldCodes?.length || f.departments?.length) parts.push("지정한 부서·분야");
   if (f.keywords?.length) parts.push(`사업명에 '${f.keywords.join("', '")}' 포함`);
   if (f.exclude?.length) parts.push(`'${f.exclude.join("', '")}' 제외`);
   return parts.join(", ");

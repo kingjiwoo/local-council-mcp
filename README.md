@@ -9,14 +9,33 @@
 - 모든 응답에 출처와 기준일을 붙입니다. 예: `출처: 지방재정365 (2026-xx 기준)`
 - 조례·규칙 검색은 포함하지 않습니다. korean-law MCP(`search_law`, `ordinance_radar`, `get_law_system_tree`)를 함께 쓰세요.
 
-## 도구 (개발 중)
+## 도구
 
 | 도구 | 설명 |
 | --- | --- |
 | `resolve_region` ✅ | 지자체 이름 → 자치단체 코드, 유사 지자체 그룹(기초: 같은 광역의 같은 유형, 광역: 다른 시도) |
 | `get_budget` ✅ | 분야·부문·부서·회계·세부사업별 세출예산과 전년 대비 증감, 신규·급증·급감 사업 |
-| `get_execution` ✅ | 집행률, 미집행액(불용+이월), 몇 년 연속 집행률이 낮은 사업 |
+| `get_execution` ✅ | 집행률, 미집행액, 이월·불용 추정, 몇 년 연속 집행률이 낮은 사업 |
 | `compare_regions` ✅ | 여러 지자체의 같은 분야·주제 예산 비교(금액, 비중, 주민 1인당, 증감률, 순위) |
+
+## 업무 프롬프트
+
+의원 업무 결과물의 시작점입니다. 자치단체와 주제만 넣으면 어떤 도구를 어떤 순서로 부를지와 결과물 양식을 Claude에게 알려 줍니다.
+
+| 프롬프트 | 업무 | 결과물 |
+| --- | --- | --- |
+| `speech_evidence` | 구정질문·5분 자유발언 | 핵심 수치 3개, 비교표, 발언 문장 예시, 출처 |
+| `data_request` | 결산 심사·행정사무감사 | 자료요구서 초안(요구 자료, 공개 수치 근거, 소관 부서) |
+| `budget_questions` | 본예산·추경 심사 | 질의 포인트, 근거 수치, 질의 문장 |
+| `ordinance_cost_reference` | 조례 발의 | 유사 조례 시행 자치단체의 관련 예산 참고표 (korean-law MCP와 함께) |
+
+예시 결과물(도봉구 실데이터): [발언 근거 패키지](docs/examples/dobong-speech-evidence-youth.md), [자료요구서](docs/examples/dobong-data-request-welfare-2025.md)
+
+## 참고자료(리소스)
+
+- `council://glossary`: 예산현액, 집행률, 불용액, 이월액 등 용어 설명
+- `council://data-limits`: 이 데이터로 알 수 없는 것
+- `council://councils/{id}`: 의회별 유형, 의결 기한, 상임위 소관 대응표
 
 ## 데이터 출처
 
@@ -44,6 +63,8 @@ node --env-file=.env --import tsx scripts/gen-regions.ts 2026   # 연도 지정
 ```
 
 ## 의회별 설정
+
+현재 도봉구의회(상임위 대응표 포함)와 서울시의회(대응표 준비 중)가 있습니다. `get_budget`, `get_execution`에 `committee`를 주면 소관 부서 사업만 봅니다.
 
 `councils/<id>.json`에 의회 유형(광역·기초), 자치단체 코드, 비교 그룹, 상임위 소관 대응표를 둡니다. 형식은 `src/councils/schema.ts`를 따르며, 서버 시작 시 검증합니다.
 

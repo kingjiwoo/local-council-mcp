@@ -15,7 +15,7 @@ import {
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatDiffEok, formatEok, formatPct, formatRate, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../server.js";
-import { pickRegion, text } from "./common.js";
+import { committeeScope, pickRegion, text } from "./common.js";
 
 export const filterInputs = {
   scope: z
@@ -51,6 +51,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
         region: z.string().describe("자치단체 이름 또는 코드. 예: '도봉구', '서울특별시'"),
         year: z.number().int().min(2016).optional().describe("회계연도. 생략하면 올해"),
         group_by: z.enum(["분야", "부문", "부서", "회계", "세부사업"]).default("분야"),
+        committee: z.string().optional().describe("상임위 이름. 주면 그 위원회 소관 부서의 사업만. 예: '복지건설위원회', '행정기획'"),
         ...filterInputs,
         top: z.number().int().min(3).max(100).default(15).describe("표에 보일 최대 행 수. 나머지는 '그 밖'으로 합칩니다"),
         compare_prev: z.boolean().default(true).describe("전년과 비교할지"),
@@ -63,6 +64,15 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       const region = picked.region;
       const year = args.year ?? deps.finance.currentYear();
       const filter = toFilter(args);
+      let committeeNote: string | undefined;
+      if (args.committee) {
+        const cs = committeeScope(deps.councils, region, args.committee);
+        if ("message" in cs) return text(cs.message, true);
+        filter.departments = cs.departments;
+        filter.fieldCodes = cs.fieldCodes;
+        filter.label = cs.label;
+        committeeNote = cs.note;
+      }
 
       const [cur, prev] = await Promise.all([
         deps.finance.year(region.lafCd, year),
@@ -94,12 +104,12 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       const shown = sorted.slice(0, args.top);
       const rest = sorted.slice(args.top);
 
-      const header = ["항목", "예산", "비중"];
+      const header = ["항목", "예산", "구성비"];
       if (prevGroups) header.push("전년", "증감", "증감률");
       header.push("사업 수");
       const line = (name: string, b: number, count: number, p?: number) => {
         const r = [name, formatEok(b), formatPct(total.budget ? b / total.budget : NaN)];
-        if (prevGroups) r.push(p === undefined ? "-" : formatEok(p), p === undefined ? "-" : formatDiffEok(b - p), p === undefined ? "신규" : formatRate(p ? b / p - 1 : Infinity));
+        if (prevGroups) r.push(p === undefined ? "-" : formatEok(p), p === undefined ? "-" : formatDiffEok(b - p), p === undefined ? "신규" : formatRate(p ? b / p - 1 : b ? Infinity : 0));
         r.push(String(count));
         return r;
       };
@@ -154,6 +164,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       }
 
       out.push("", sourceLine(DATASETS.QWGJK.name, cur.asOf) + (prev?.kind === "ok" ? `, 전년 ${formatYmd(prev.asOf)} 기준` : ""));
+      if (committeeNote) out.push(`대응표 근거: ${committeeNote}`);
       out.push(`금액: 최종예산(당초예산에 추경 반영), 억원. ${DATA_LIMITS}`);
       return text(out.join("\n"));
     },
