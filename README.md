@@ -3,6 +3,25 @@
 구의원·시의원의 의정활동(예산 심의, 결산 심사, 행정사무감사)을 돕는 MCP 서버입니다.
 자치단체 코드를 파라미터로 받아 광역 17곳, 기초 226곳 어디서나 쓸 수 있게 만듭니다. 첫 시범 지역은 서울 도봉구입니다.
 
+## 의원용 연결 방법
+
+설치할 것은 없습니다. Claude 앱(데스크톱 또는 claude.ai)에 커넥터 주소 하나만 추가하면 됩니다.
+
+1. 아래 커넥터 주소를 복사합니다.
+
+   ```
+   https://(배포 후 기입)/mcp
+   ```
+
+2. Claude 앱에서 **설정 → 커넥터 → 사용자 지정 커넥터 추가**를 누르고, 이름(예: 지방의회 MCP)과 주소를 붙여 넣어 저장합니다.
+3. 새 대화에서 바로 물어봅니다. 예:
+   - "도봉구 2026년 예산에서 작년보다 크게 늘거나 줄어든 사업 알려줘"
+   - "서울 25개 구 중 우리 구 청년 예산 비중이 몇 위야? 5분 발언에 쓸 근거로 정리해줘"
+   - "도봉구 복지건설위원회 소관 2025년 결산 자료요구서 초안 만들어줘"
+   - "3년 연속 집행률이 50%도 안 되는 사업 찾아줘"
+
+조례·규칙도 함께 보려면 korean-law 커넥터를 같이 추가하세요.
+
 ## 범위 (1단계: 재정)
 
 - 데이터는 공식 Open API(지방재정365, 공공데이터포털)로 받을 수 있는 것만 다룹니다. 크롤링과 PDF/HWP 파싱은 하지 않습니다.
@@ -77,6 +96,20 @@ npm test
 npm run dev:stdio      # 로컬 MCP (Claude Desktop, Claude Code)
 npm run dev:http       # 원격 MCP: http://localhost:3000/mcp
 ```
+
+## 배포 (Vercel)
+
+`api/mcp.js`(웹 표준 핸들러)와 `vercel.json`으로 Vercel 함수에 올립니다. 인증키는 Vercel 환경변수 `LOFIN365_API_KEY`로만 넣고, 사용자는 키 없이 씁니다.
+
+```sh
+npx vercel link
+npx vercel env add LOFIN365_API_KEY production
+npx vercel deploy --prod
+```
+
+- `/mcp`: MCP 엔드포인트(Streamable HTTP, 상태 없음, POST)
+- `/`: 상태 확인(인증키 설정 여부 포함, 키 값은 노출하지 않음)
+- IP당 분당 60회 제한(`RATE_LIMIT_PER_MIN`으로 조정)
 
 Claude Code에 로컬로 붙이기:
 
