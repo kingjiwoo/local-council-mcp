@@ -5,7 +5,7 @@
  * 결과 코드:
  *   INFO-000  정상
  *   INFO-200  해당 데이터 없음      → kind: "empty"   ("없음")
- *   ERROR-*   인증키 오류 등         → kind: "unavailable" ("확인하지 못함")
+ *   ERROR-*   인증키 오류(290), 필수 값 누락(300) 등 → kind: "unavailable" ("확인하지 못함")
  * 네트워크 오류, 시간 초과, 형식이 다른 응답도 "unavailable"로 돌려준다.
  * "없음"과 "확인하지 못함"을 섞으면 LLM이 없는 사실을 단정하게 되므로 반드시 구분한다.
  */
@@ -102,6 +102,12 @@ export class LofinClient {
     return { kind: "ok", rows: deduped, total };
   }
 
+  /** 조건에 맞는 전체 건수만 확인한다(행 1건만 받음). 기준일 탐색에 쓴다. */
+  async count(dataset: string, params: Record<string, string | number>): Promise<FetchOutcome> {
+    const { outcome } = await this.fetchPage(dataset, params, 1, 1);
+    return outcome;
+  }
+
   private async fetchPage(
     dataset: string,
     params: Record<string, string | number>,
@@ -183,8 +189,11 @@ export function parseHubResponse(dataset: string, body: unknown): FetchOutcome {
 }
 
 function describeError(code: string, message: string): string {
-  if (code === "ERROR-290" || code === "ERROR-300") {
+  if (code === "ERROR-290") {
     return `지방재정365 인증키 오류(${code}). 서버의 LOFIN365_API_KEY를 확인해야 합니다.`;
+  }
+  if (code === "ERROR-300") {
+    return `지방재정365 요청에 필수 값이 빠졌습니다(${code}). 서버 코드의 요청 인자를 확인해야 합니다.`;
   }
   return `지방재정365 오류(${code}): ${message.replace(/\\n/g, " ")}`;
 }

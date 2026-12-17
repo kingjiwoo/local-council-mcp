@@ -4,7 +4,10 @@ import type { Council } from "./councils/schema.js";
 import { config } from "./config.js";
 import { DATA_LIMITS } from "./format.js";
 import { LofinClient } from "./lofin/client.js";
+import { FinanceData } from "./finance/data.js";
 import { RegionIndex } from "./regions/index.js";
+import { registerCompareRegions } from "./tools/compareRegions.js";
+import { registerGetBudget } from "./tools/getBudget.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
 
 export const SERVER_NAME = "지방의회 MCP";
@@ -23,13 +26,16 @@ export interface ServerDeps {
   lofin: LofinClient;
   councils: Map<string, Council>;
   regions: RegionIndex;
+  finance: FinanceData;
 }
 
 export function defaultDeps(): ServerDeps {
+  const lofin = new LofinClient({ apiKey: config.lofinApiKey });
   return {
-    lofin: new LofinClient({ apiKey: config.lofinApiKey }),
+    lofin,
     councils: loadCouncils(config.councilsDir),
     regions: RegionIndex.fromFile(config.regionsPath),
+    finance: new FinanceData(lofin),
   };
 }
 
@@ -43,5 +49,7 @@ export function createServer(deps: ServerDeps): McpServer {
     { instructions: INSTRUCTIONS },
   );
   registerResolveRegion(server, deps);
+  registerGetBudget(server, deps);
+  registerCompareRegions(server, deps);
   return server;
 }

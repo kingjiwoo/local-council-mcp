@@ -1,0 +1,108 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { describe, expect, it } from "vitest";
+import { config } from "../src/config.js";
+import { loadCouncils } from "../src/councils/load.js";
+import { FinanceData } from "../src/finance/data.js";
+import { LofinClient, type Row } from "../src/lofin/client.js";
+import { RegionIndex } from "../src/regions/index.js";
+import { createServer, type ServerDeps } from "../src/server.js";
+import { fakeHub, rawRow } from "./helpers.js";
+
+const NOW = new Date("2026-12-17T01:00:00Z");
+
+function deps(data: Record<string, Row[]>): ServerDeps {
+  const lofin = new LofinClient({ apiKey: "k", fetchImpl: fakeHub(data), backoffMs: 0 });
+  return {
+    lofin,
+    councils: loadCouncils(config.councilsDir),
+    regions: RegionIndex.fromFile(config.regionsPath),
+    finance: new FinanceData(lofin, { now: () => NOW }),
+  };
+}
+
+async function call(d: ServerDeps, name: string, args: Record<string, unknown>) {
+  const server = createServer(d);
+  const client = new Client({ name: "t", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const r = (await client.callTool({ name, arguments: args })) as { content: { text: string }[]; isError?: boolean };
+  await client.close();
+  return { text: r.content[0]!.text, isError: r.isError };
+}
+
+const dobong2025 = [
+  rawRow({ dbiz_nm: "경로당 운영", dbiz_cd: "A", cpl_amt: 10e8 }),
+  rawRow({ dbiz_nm: "청년 월세", dbiz_cd: "B", cpl_amt: 2e8 }),
+  rawRow({ dbiz_nm: "민생회복 소비쿠폰", dbiz_cd: "C", cpl_amt: 700e8, fld_cd: "010", fld_nm: "일반공공행정" }),
+];
+const dobong2026 = [
+  rawRow({ fyr: "2026", dbiz_nm: "경로당 운영", dbiz_cd: "A", cpl_amt: 20e8 }),
+  rawRow({ fyr: "2026", dbiz_nm: "청년 월세", dbiz_cd: "B", cpl_amt: 3e8 }),
+  rawRow({ fyr: "2026", dbiz_nm: "고유가 피해지원금", dbiz_cd: "D", cpl_amt: 300e8, fld_cd: "010", fld_nm: "일반공공행정" }),
+  rawRow({ fyr: "2026", dbiz_nm: "기금 적립", dbiz_cd: "F", cpl_amt: 999e8, acnt_dv_nm: "통합재정안정화기금" }),
+];
+
+describe("get_budget", () => {
+  const d = deps({ "1120000:2025:20251231": dobong2025, "1120000:2026:20261216": dobong2026 });
+
+  it("분야별 표, 전년 비교, 눈에 띄는 사업, 출처를 준다", async () => {
+    const { text } = await call(d, "get_budget", { region: "도봉" });
+    expect(text).toContain("서울특별시 도봉구 2026년 세출예산");
+    expect(text).toContain("기준일: 2026-12-16");
+    expect(text).toContain("| 사회복지 | 23.0억원");
+    expect(text).not.toContain("기금 적립");
+    expect(text).toContain("고유가 피해지원금");
+    expect(text).toContain("민생회복 소비쿠폰");
+    expect(text).toMatch(/경로당 운영.*\+100\.0%/);
+    expect(text).toContain("출처: 지방재정365");
+    expect(text).toContain("삭감·증액");
+  });
+
+  it("키워드로 거른다", async () => {
+    const { text } = await call(d, "get_budget", { region: "도봉구", keywords: ["청년"], group_by: "세부사업" });
+    expect(text).toContain("청년 월세");
+    expect(text).not.toContain("경로당");
+  });
+
+  it("동명 자치단체는 되묻는다", async () => {
+    const r = await call(d, "get_budget", { region: "중구" });
+    expect(r.isError).toBe(true);
+    expect(r.text).toContain("물어본 뒤");
+  });
+
+  it("자료 없으면 '해당 데이터 없음', 실패와 구분", async () => {
+    const r = await call(d, "get_budget", { region: "도봉구", year: 2020 });
+    expect(r.text).toContain("해당 데이터 없음");
+    expect(r.isError).toBeFalsy();
+  });
+});
+
+describe("compare_regions", () => {
+  const seoul: Record<string, Row[]> = {};
+  for (const r of RegionIndex.fromFile(config.regionsPath).localsOf("1100000")) {
+    const share = r.lafCd === "1120000" ? 0.5 : 0.1;
+    for (const [fyr, ymd] of [["2025", "20251231"], ["2026", "20261216"]] as const) {
+      seoul[`${r.lafCd}:${fyr}:${ymd}`] = [
+        rawRow({ fyr, laf_cd: r.lafCd, dbiz_nm: "청년 사업", dbiz_cd: "Y", cpl_amt: share * 100e8 }),
+        rawRow({ fyr, laf_cd: r.lafCd, dbiz_nm: "기타 사업", dbiz_cd: "Z", cpl_amt: (1 - share) * 100e8 }),
+      ];
+    }
+  }
+  delete seoul["1135000:2026:20261216"]; // 강동구 자료 없음
+
+  it("서울 전체 구를 비교하고 기준 자치단체 순위를 밝힌다", async () => {
+    const { text } = await call(deps(seoul), "compare_regions", { base: "도봉구", group: "province_all", keywords: ["청년"] });
+    expect(text).toContain("서울특별시의 모든 기초자치단체 25곳");
+    expect(text).toMatch(/\| 1 \| \*\*서울특별시 도봉구\*\* \| 50\.0억원/);
+    expect(text).toContain("도봉구는 비중 기준 24곳 중 1위");
+    expect(text).toContain("자료를 받지 못한 곳");
+    expect(text).toContain("서울특별시 강동구: 해당 데이터 없음");
+    expect(text).toContain("세부사업명 검색");
+  });
+
+  it("광역 비교에는 구조 차이 주의 문구", async () => {
+    const { text } = await call(deps({}), "compare_regions", { base: "서울특별시", peer_count: 2 });
+    expect(text).toContain("주의: 특별시·광역시는");
+  });
+});

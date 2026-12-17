@@ -28,6 +28,12 @@ describe("parseHubResponse (실제 지방재정365 응답)", () => {
     }
   });
 
+  it("필수 값 누락(ERROR-300)은 인증키 오류로 안내하지 않는다", () => {
+    const out = parseHubResponse("QWGJK", fixture("missing_param.json"));
+    expect(out.kind === "unavailable" && out.reason).toContain("필수 값");
+    expect(out.kind === "unavailable" && out.reason).not.toContain("인증키");
+  });
+
   it("형식이 다른 응답은 '확인하지 못함'이다", () => {
     expect(parseHubResponse("QWGJK", { foo: 1 }).kind).toBe("unavailable");
     expect(parseHubResponse("QWGJK", "html").kind).toBe("unavailable");
