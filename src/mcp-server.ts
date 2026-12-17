@@ -11,6 +11,7 @@ import { RegionIndex } from "./regions/index.js";
 import { registerResources } from "./resources.js";
 import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
+import { registerGetCommitteeScope } from "./tools/getCommitteeScope.js";
 import { registerGetExecution } from "./tools/getExecution.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
 
@@ -24,7 +25,8 @@ const INSTRUCTIONS = [
   "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
   DATA_LIMITS,
   "의원 업무 결과물은 프롬프트(speech_evidence 발언 근거, data_request 자료요구서, budget_questions 질의서, ordinance_cost_reference 조례 비용참고)에서 시작할 수 있습니다. 용어는 council://glossary를 참고하세요.",
-  "조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
+  "상임위 소관으로 보려면 get_committee_scope로 의회 조례의 소관 조문을 확인한 뒤 departments로 조회하고, 어떤 부서를 소관으로 봤는지 밝히세요.",
+  "조례·규칙 검색은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
 ].join("\n");
 
 export interface ServerDeps {
@@ -66,6 +68,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerGetBudget(server, deps);
   registerCompareRegions(server, deps);
   registerGetExecution(server, deps);
+  registerGetCommitteeScope(server, deps);
   registerResources(server, deps);
   registerPrompts(server);
   return server;
