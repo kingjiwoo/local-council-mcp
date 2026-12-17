@@ -1,13 +1,25 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
   "functions": {
-    "api/mcp.js": { "includeFiles": "{dist,data,councils}/**", "maxDuration": 60 },
-    "api/health.js": {}
+    "api/mcp.js": {
+      "includeFiles": "{dist,data,councils}/**",
+      "maxDuration": 60
+    }
   },
   "rewrites": [
-    { "source": "/mcp", "destination": "/api/mcp" },
-    { "source": "/", "destination": "/api/health" }
+    {
+      "source": "/mcp",
+      "destination": "/api/mcp"
+    },
+    {
+      "source": "/",
+      "destination": "/api/health"
+    }
+  ],
+  "regions": [
+    "icn1"
   ]
 }

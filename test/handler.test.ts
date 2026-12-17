@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { allow, handleMcp } from "../src/handler.js";
-import { defaultDeps } from "../src/server.js";
+import { defaultDeps } from "../src/mcp-server.js";
 
 const rpc = (body: unknown, ip = "1.1.1.1") =>
   new Request("http://localhost/mcp", {
