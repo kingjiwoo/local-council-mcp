@@ -1,0 +1,2194 @@
+{
+ "generatedAt": "2026-12-17",
+ "source": "지방재정365(행정안전부) 「주민1인당지방세부담액」(BJHJB) 2026회계연도 자치단체 목록과 인구",
+ "populationYear": 2026,
+ "regions": [
+  {
+   "lafCd": "1100000",
+   "name": "서울특별시",
+   "shortName": "서울",
+   "level": "광역",
+   "kind": "특별시",
+   "provinceCd": "1100000",
+   "population": 9299548
+  },
+  {
+   "lafCd": "1111000",
+   "name": "서울특별시 종로구",
+   "shortName": "종로구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 137048
+  },
+  {
+   "lafCd": "1112000",
+   "name": "서울특별시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 117805
+  },
+  {
+   "lafCd": "1113000",
+   "name": "서울특별시 용산구",
+   "shortName": "용산구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 201894
+  },
+  {
+   "lafCd": "1114000",
+   "name": "서울특별시 성동구",
+   "shortName": "성동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 274606
+  },
+  {
+   "lafCd": "1115000",
+   "name": "서울특별시 광진구",
+   "shortName": "광진구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 331167
+  },
+  {
+   "lafCd": "1116000",
+   "name": "서울특별시 동대문구",
+   "shortName": "동대문구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 346241
+  },
+  {
+   "lafCd": "1117000",
+   "name": "서울특별시 중랑구",
+   "shortName": "중랑구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 376916
+  },
+  {
+   "lafCd": "1118000",
+   "name": "서울특별시 성북구",
+   "shortName": "성북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 422559
+  },
+  {
+   "lafCd": "1119000",
+   "name": "서울특별시 강북구",
+   "shortName": "강북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 278928
+  },
+  {
+   "lafCd": "1120000",
+   "name": "서울특별시 도봉구",
+   "shortName": "도봉구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 299899
+  },
+  {
+   "lafCd": "1121000",
+   "name": "서울특별시 노원구",
+   "shortName": "노원구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 483541
+  },
+  {
+   "lafCd": "1122000",
+   "name": "서울특별시 은평구",
+   "shortName": "은평구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 455137
+  },
+  {
+   "lafCd": "1123000",
+   "name": "서울특별시 서대문구",
+   "shortName": "서대문구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 300147
+  },
+  {
+   "lafCd": "1124000",
+   "name": "서울특별시 마포구",
+   "shortName": "마포구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 357616
+  },
+  {
+   "lafCd": "1125000",
+   "name": "서울특별시 양천구",
+   "shortName": "양천구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 425088
+  },
+  {
+   "lafCd": "1126000",
+   "name": "서울특별시 강서구",
+   "shortName": "강서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 549711
+  },
+  {
+   "lafCd": "1127000",
+   "name": "서울특별시 구로구",
+   "shortName": "구로구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 383829
+  },
+  {
+   "lafCd": "1128000",
+   "name": "서울특별시 금천구",
+   "shortName": "금천구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 223290
+  },
+  {
+   "lafCd": "1129000",
+   "name": "서울특별시 영등포구",
+   "shortName": "영등포구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 371362
+  },
+  {
+   "lafCd": "1130000",
+   "name": "서울특별시 동작구",
+   "shortName": "동작구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 371924
+  },
+  {
+   "lafCd": "1131000",
+   "name": "서울특별시 관악구",
+   "shortName": "관악구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 477605
+  },
+  {
+   "lafCd": "1132000",
+   "name": "서울특별시 서초구",
+   "shortName": "서초구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 414428
+  },
+  {
+   "lafCd": "1133000",
+   "name": "서울특별시 강남구",
+   "shortName": "강남구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 556330
+  },
+  {
+   "lafCd": "1134000",
+   "name": "서울특별시 송파구",
+   "shortName": "송파구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 643350
+  },
+  {
+   "lafCd": "1135000",
+   "name": "서울특별시 강동구",
+   "shortName": "강동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "1100000",
+   "population": 499127
+  },
+  {
+   "lafCd": "2600000",
+   "name": "부산광역시",
+   "shortName": "부산",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "2600000",
+   "population": 3241600
+  },
+  {
+   "lafCd": "2611000",
+   "name": "부산광역시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 36518
+  },
+  {
+   "lafCd": "2612000",
+   "name": "부산광역시 서구",
+   "shortName": "서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 101892
+  },
+  {
+   "lafCd": "2613000",
+   "name": "부산광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 83851
+  },
+  {
+   "lafCd": "2614000",
+   "name": "부산광역시 영도구",
+   "shortName": "영도구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 101580
+  },
+  {
+   "lafCd": "2615000",
+   "name": "부산광역시 부산진구",
+   "shortName": "부산진구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 365378
+  },
+  {
+   "lafCd": "2616000",
+   "name": "부산광역시 동래구",
+   "shortName": "동래구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 273277
+  },
+  {
+   "lafCd": "2617000",
+   "name": "부산광역시 남구",
+   "shortName": "남구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 250668
+  },
+  {
+   "lafCd": "2618000",
+   "name": "부산광역시 북구",
+   "shortName": "북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 262862
+  },
+  {
+   "lafCd": "2619000",
+   "name": "부산광역시 해운대구",
+   "shortName": "해운대구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 372604
+  },
+  {
+   "lafCd": "2620000",
+   "name": "부산광역시 사하구",
+   "shortName": "사하구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 286222
+  },
+  {
+   "lafCd": "2621000",
+   "name": "부산광역시 금정구",
+   "shortName": "금정구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 206588
+  },
+  {
+   "lafCd": "2622000",
+   "name": "부산광역시 강서구",
+   "shortName": "강서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 150299
+  },
+  {
+   "lafCd": "2623000",
+   "name": "부산광역시 연제구",
+   "shortName": "연제구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 211727
+  },
+  {
+   "lafCd": "2624000",
+   "name": "부산광역시 수영구",
+   "shortName": "수영구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 169112
+  },
+  {
+   "lafCd": "2625000",
+   "name": "부산광역시 사상구",
+   "shortName": "사상구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2600000",
+   "population": 194124
+  },
+  {
+   "lafCd": "2671000",
+   "name": "부산광역시 기장군",
+   "shortName": "기장군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "2600000",
+   "population": 174898
+  },
+  {
+   "lafCd": "2700000",
+   "name": "대구광역시",
+   "shortName": "대구",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "2700000",
+   "population": 2353032
+  },
+  {
+   "lafCd": "2711000",
+   "name": "대구광역시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 101007
+  },
+  {
+   "lafCd": "2712000",
+   "name": "대구광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 339281
+  },
+  {
+   "lafCd": "2713000",
+   "name": "대구광역시 서구",
+   "shortName": "서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 163956
+  },
+  {
+   "lafCd": "2714000",
+   "name": "대구광역시 남구",
+   "shortName": "남구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 135542
+  },
+  {
+   "lafCd": "2715000",
+   "name": "대구광역시 북구",
+   "shortName": "북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 409854
+  },
+  {
+   "lafCd": "2716000",
+   "name": "대구광역시 수성구",
+   "shortName": "수성구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 409222
+  },
+  {
+   "lafCd": "2717000",
+   "name": "대구광역시 달서구",
+   "shortName": "달서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2700000",
+   "population": 517059
+  },
+  {
+   "lafCd": "2771000",
+   "name": "대구광역시 달성군",
+   "shortName": "달성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "2700000",
+   "population": 254659
+  },
+  {
+   "lafCd": "2772000",
+   "name": "대구광역시 군위군",
+   "shortName": "군위군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "2700000",
+   "population": 22452
+  },
+  {
+   "lafCd": "2800000",
+   "name": "인천광역시",
+   "shortName": "인천",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "2800000",
+   "population": 3051961
+  },
+  {
+   "lafCd": "2811000",
+   "name": "인천광역시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 176467
+  },
+  {
+   "lafCd": "2812000",
+   "name": "인천광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 56477
+  },
+  {
+   "lafCd": "2813000",
+   "name": "인천광역시 미추홀구",
+   "shortName": "미추홀구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 417578
+  },
+  {
+   "lafCd": "2814000",
+   "name": "인천광역시 연수구",
+   "shortName": "연수구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 409437
+  },
+  {
+   "lafCd": "2815000",
+   "name": "인천광역시 남동구",
+   "shortName": "남동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 480147
+  },
+  {
+   "lafCd": "2816000",
+   "name": "인천광역시 부평구",
+   "shortName": "부평구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 490442
+  },
+  {
+   "lafCd": "2817000",
+   "name": "인천광역시 계양구",
+   "shortName": "계양구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 277721
+  },
+  {
+   "lafCd": "2818000",
+   "name": "인천광역시 서구",
+   "shortName": "서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": 654358
+  },
+  {
+   "lafCd": "2871000",
+   "name": "인천광역시 강화군",
+   "shortName": "강화군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "2800000",
+   "population": 69698
+  },
+  {
+   "lafCd": "2872000",
+   "name": "인천광역시 옹진군",
+   "shortName": "옹진군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "2800000",
+   "population": 19636
+  },
+  {
+   "lafCd": "2900000",
+   "name": "광주광역시",
+   "shortName": "광주",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "2900000",
+   "population": 1392013
+  },
+  {
+   "lafCd": "2911000",
+   "name": "광주광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2900000",
+   "population": 104888
+  },
+  {
+   "lafCd": "2912000",
+   "name": "광주광역시 서구",
+   "shortName": "서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2900000",
+   "population": 275063
+  },
+  {
+   "lafCd": "2913000",
+   "name": "광주광역시 남구",
+   "shortName": "남구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2900000",
+   "population": 207596
+  },
+  {
+   "lafCd": "2914000",
+   "name": "광주광역시 북구",
+   "shortName": "북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2900000",
+   "population": 416862
+  },
+  {
+   "lafCd": "2915000",
+   "name": "광주광역시 광산구",
+   "shortName": "광산구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2900000",
+   "population": 387604
+  },
+  {
+   "lafCd": "3000000",
+   "name": "대전광역시",
+   "shortName": "대전",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "3000000",
+   "population": 1440729
+  },
+  {
+   "lafCd": "3011000",
+   "name": "대전광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3000000",
+   "population": 218664
+  },
+  {
+   "lafCd": "3012000",
+   "name": "대전광역시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3000000",
+   "population": 225645
+  },
+  {
+   "lafCd": "3013000",
+   "name": "대전광역시 서구",
+   "shortName": "서구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3000000",
+   "population": 463351
+  },
+  {
+   "lafCd": "3014000",
+   "name": "대전광역시 유성구",
+   "shortName": "유성구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3000000",
+   "population": 367534
+  },
+  {
+   "lafCd": "3015000",
+   "name": "대전광역시 대덕구",
+   "shortName": "대덕구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3000000",
+   "population": 165535
+  },
+  {
+   "lafCd": "3100000",
+   "name": "울산광역시",
+   "shortName": "울산",
+   "level": "광역",
+   "kind": "광역시",
+   "provinceCd": "3100000",
+   "population": 1091948
+  },
+  {
+   "lafCd": "3111000",
+   "name": "울산광역시 중구",
+   "shortName": "중구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3100000",
+   "population": 204169
+  },
+  {
+   "lafCd": "3112000",
+   "name": "울산광역시 남구",
+   "shortName": "남구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3100000",
+   "population": 304128
+  },
+  {
+   "lafCd": "3113000",
+   "name": "울산광역시 동구",
+   "shortName": "동구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3100000",
+   "population": 149257
+  },
+  {
+   "lafCd": "3114000",
+   "name": "울산광역시 북구",
+   "shortName": "북구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "3100000",
+   "population": 215220
+  },
+  {
+   "lafCd": "3171000",
+   "name": "울산광역시 울주군",
+   "shortName": "울주군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "3100000",
+   "population": 219174
+  },
+  {
+   "lafCd": "3200000",
+   "name": "세종특별자치시",
+   "shortName": "세종",
+   "level": "광역",
+   "kind": "특별자치시",
+   "provinceCd": "3200000",
+   "population": 391965
+  },
+  {
+   "lafCd": "4100000",
+   "name": "경기도",
+   "shortName": "경기",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4100000",
+   "population": 13730135
+  },
+  {
+   "lafCd": "4111000",
+   "name": "경기도 수원시",
+   "shortName": "수원시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 1186515
+  },
+  {
+   "lafCd": "4112000",
+   "name": "경기도 성남시",
+   "shortName": "성남시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 905794
+  },
+  {
+   "lafCd": "4113000",
+   "name": "경기도 의정부시",
+   "shortName": "의정부시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 461572
+  },
+  {
+   "lafCd": "4114000",
+   "name": "경기도 안양시",
+   "shortName": "안양시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 563279
+  },
+  {
+   "lafCd": "4115000",
+   "name": "경기도 부천시",
+   "shortName": "부천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 758796
+  },
+  {
+   "lafCd": "4116000",
+   "name": "경기도 광명시",
+   "shortName": "광명시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 293947
+  },
+  {
+   "lafCd": "4117000",
+   "name": "경기도 평택시",
+   "shortName": "평택시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 610402
+  },
+  {
+   "lafCd": "4118000",
+   "name": "경기도 동두천시",
+   "shortName": "동두천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 86438
+  },
+  {
+   "lafCd": "4119000",
+   "name": "경기도 안산시",
+   "shortName": "안산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 612508
+  },
+  {
+   "lafCd": "4120000",
+   "name": "경기도 고양시",
+   "shortName": "고양시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 1060081
+  },
+  {
+   "lafCd": "4121000",
+   "name": "경기도 과천시",
+   "shortName": "과천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 79908
+  },
+  {
+   "lafCd": "4122000",
+   "name": "경기도 구리시",
+   "shortName": "구리시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 186090
+  },
+  {
+   "lafCd": "4123000",
+   "name": "경기도 남양주시",
+   "shortName": "남양주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 729754
+  },
+  {
+   "lafCd": "4124000",
+   "name": "경기도 오산시",
+   "shortName": "오산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 249410
+  },
+  {
+   "lafCd": "4125000",
+   "name": "경기도 시흥시",
+   "shortName": "시흥시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 515032
+  },
+  {
+   "lafCd": "4126000",
+   "name": "경기도 군포시",
+   "shortName": "군포시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 251367
+  },
+  {
+   "lafCd": "4127000",
+   "name": "경기도 의왕시",
+   "shortName": "의왕시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 160370
+  },
+  {
+   "lafCd": "4128000",
+   "name": "경기도 하남시",
+   "shortName": "하남시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 327939
+  },
+  {
+   "lafCd": "4129000",
+   "name": "경기도 용인시",
+   "shortName": "용인시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 1091186
+  },
+  {
+   "lafCd": "4130000",
+   "name": "경기도 파주시",
+   "shortName": "파주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 526005
+  },
+  {
+   "lafCd": "4131000",
+   "name": "경기도 이천시",
+   "shortName": "이천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 222967
+  },
+  {
+   "lafCd": "4132000",
+   "name": "경기도 안성시",
+   "shortName": "안성시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 196592
+  },
+  {
+   "lafCd": "4133000",
+   "name": "경기도 김포시",
+   "shortName": "김포시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 484792
+  },
+  {
+   "lafCd": "4134000",
+   "name": "경기도 화성시",
+   "shortName": "화성시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 989969
+  },
+  {
+   "lafCd": "4135000",
+   "name": "경기도 광주시",
+   "shortName": "광주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 397346
+  },
+  {
+   "lafCd": "4136000",
+   "name": "경기도 양주시",
+   "shortName": "양주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 296224
+  },
+  {
+   "lafCd": "4137000",
+   "name": "경기도 포천시",
+   "shortName": "포천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 140452
+  },
+  {
+   "lafCd": "4138000",
+   "name": "경기도 여주시",
+   "shortName": "여주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4100000",
+   "population": 114002
+  },
+  {
+   "lafCd": "4175000",
+   "name": "경기도 연천군",
+   "shortName": "연천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4100000",
+   "population": 42340
+  },
+  {
+   "lafCd": "4177000",
+   "name": "경기도 가평군",
+   "shortName": "가평군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4100000",
+   "population": 62125
+  },
+  {
+   "lafCd": "4178000",
+   "name": "경기도 양평군",
+   "shortName": "양평군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4100000",
+   "population": 126933
+  },
+  {
+   "lafCd": "4200000",
+   "name": "강원특별자치도",
+   "shortName": "강원",
+   "level": "광역",
+   "kind": "특별자치도",
+   "provinceCd": "4200000",
+   "population": 1508500
+  },
+  {
+   "lafCd": "4211000",
+   "name": "강원특별자치도 춘천시",
+   "shortName": "춘천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 285234
+  },
+  {
+   "lafCd": "4212000",
+   "name": "강원특별자치도 원주시",
+   "shortName": "원주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 363194
+  },
+  {
+   "lafCd": "4213000",
+   "name": "강원특별자치도 강릉시",
+   "shortName": "강릉시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 206237
+  },
+  {
+   "lafCd": "4214000",
+   "name": "강원특별자치도 동해시",
+   "shortName": "동해시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 86333
+  },
+  {
+   "lafCd": "4215000",
+   "name": "강원특별자치도 태백시",
+   "shortName": "태백시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 37088
+  },
+  {
+   "lafCd": "4216000",
+   "name": "강원특별자치도 속초시",
+   "shortName": "속초시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 79636
+  },
+  {
+   "lafCd": "4217000",
+   "name": "강원특별자치도 삼척시",
+   "shortName": "삼척시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4200000",
+   "population": 60518
+  },
+  {
+   "lafCd": "4271000",
+   "name": "강원특별자치도 홍천군",
+   "shortName": "홍천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 66109
+  },
+  {
+   "lafCd": "4272000",
+   "name": "강원특별자치도 횡성군",
+   "shortName": "횡성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 45627
+  },
+  {
+   "lafCd": "4273000",
+   "name": "강원특별자치도 영월군",
+   "shortName": "영월군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 36054
+  },
+  {
+   "lafCd": "4274000",
+   "name": "강원특별자치도 평창군",
+   "shortName": "평창군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 39831
+  },
+  {
+   "lafCd": "4275000",
+   "name": "강원특별자치도 정선군",
+   "shortName": "정선군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 34879
+  },
+  {
+   "lafCd": "4276000",
+   "name": "강원특별자치도 철원군",
+   "shortName": "철원군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 39979
+  },
+  {
+   "lafCd": "4277000",
+   "name": "강원특별자치도 화천군",
+   "shortName": "화천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 22371
+  },
+  {
+   "lafCd": "4278000",
+   "name": "강원특별자치도 양구군",
+   "shortName": "양구군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 20410
+  },
+  {
+   "lafCd": "4279000",
+   "name": "강원특별자치도 인제군",
+   "shortName": "인제군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 30863
+  },
+  {
+   "lafCd": "4280000",
+   "name": "강원특별자치도 고성군",
+   "shortName": "고성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 26845
+  },
+  {
+   "lafCd": "4281000",
+   "name": "강원특별자치도 양양군",
+   "shortName": "양양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4200000",
+   "population": 27292
+  },
+  {
+   "lafCd": "4300000",
+   "name": "충청북도",
+   "shortName": "충북",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4300000",
+   "population": 1596502
+  },
+  {
+   "lafCd": "4312000",
+   "name": "충청북도 충주시",
+   "shortName": "충주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4300000",
+   "population": 206540
+  },
+  {
+   "lafCd": "4313000",
+   "name": "충청북도 제천시",
+   "shortName": "제천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4300000",
+   "population": 128003
+  },
+  {
+   "lafCd": "4314000",
+   "name": "충청북도 청주시",
+   "shortName": "청주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4300000",
+   "population": 856152
+  },
+  {
+   "lafCd": "4372000",
+   "name": "충청북도 보은군",
+   "shortName": "보은군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 30529
+  },
+  {
+   "lafCd": "4373000",
+   "name": "충청북도 옥천군",
+   "shortName": "옥천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 49601
+  },
+  {
+   "lafCd": "4374000",
+   "name": "충청북도 영동군",
+   "shortName": "영동군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 43032
+  },
+  {
+   "lafCd": "4375000",
+   "name": "충청북도 진천군",
+   "shortName": "진천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 86580
+  },
+  {
+   "lafCd": "4376000",
+   "name": "충청북도 괴산군",
+   "shortName": "괴산군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 38293
+  },
+  {
+   "lafCd": "4377000",
+   "name": "충청북도 음성군",
+   "shortName": "음성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 94280
+  },
+  {
+   "lafCd": "4378000",
+   "name": "충청북도 단양군",
+   "shortName": "단양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 26812
+  },
+  {
+   "lafCd": "4379000",
+   "name": "충청북도 증평군",
+   "shortName": "증평군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4300000",
+   "population": 36680
+  },
+  {
+   "lafCd": "4400000",
+   "name": "충청남도",
+   "shortName": "충남",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4400000",
+   "population": 2136753
+  },
+  {
+   "lafCd": "4411000",
+   "name": "충청남도 천안시",
+   "shortName": "천안시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 664322
+  },
+  {
+   "lafCd": "4412000",
+   "name": "충청남도 공주시",
+   "shortName": "공주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 99979
+  },
+  {
+   "lafCd": "4413000",
+   "name": "충청남도 보령시",
+   "shortName": "보령시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 92117
+  },
+  {
+   "lafCd": "4414000",
+   "name": "충청남도 아산시",
+   "shortName": "아산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 359378
+  },
+  {
+   "lafCd": "4415000",
+   "name": "충청남도 서산시",
+   "shortName": "서산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 172438
+  },
+  {
+   "lafCd": "4416000",
+   "name": "충청남도 논산시",
+   "shortName": "논산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 106777
+  },
+  {
+   "lafCd": "4417000",
+   "name": "충청남도 계룡시",
+   "shortName": "계룡시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 45846
+  },
+  {
+   "lafCd": "4418000",
+   "name": "충청남도 당진시",
+   "shortName": "당진시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4400000",
+   "population": 172564
+  },
+  {
+   "lafCd": "4471000",
+   "name": "충청남도 금산군",
+   "shortName": "금산군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 48898
+  },
+  {
+   "lafCd": "4473000",
+   "name": "충청남도 부여군",
+   "shortName": "부여군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 58377
+  },
+  {
+   "lafCd": "4474000",
+   "name": "충청남도 서천군",
+   "shortName": "서천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 47225
+  },
+  {
+   "lafCd": "4475000",
+   "name": "충청남도 청양군",
+   "shortName": "청양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 29986
+  },
+  {
+   "lafCd": "4476000",
+   "name": "충청남도 홍성군",
+   "shortName": "홍성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 100557
+  },
+  {
+   "lafCd": "4477000",
+   "name": "충청남도 예산군",
+   "shortName": "예산군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 78815
+  },
+  {
+   "lafCd": "4478000",
+   "name": "충청남도 태안군",
+   "shortName": "태안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4400000",
+   "population": 59474
+  },
+  {
+   "lafCd": "4500000",
+   "name": "전북특별자치도",
+   "shortName": "전북",
+   "level": "광역",
+   "kind": "특별자치도",
+   "provinceCd": "4500000",
+   "population": 1724856
+  },
+  {
+   "lafCd": "4511000",
+   "name": "전북특별자치도 전주시",
+   "shortName": "전주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 625437
+  },
+  {
+   "lafCd": "4512000",
+   "name": "전북특별자치도 군산시",
+   "shortName": "군산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 256291
+  },
+  {
+   "lafCd": "4513000",
+   "name": "전북특별자치도 익산시",
+   "shortName": "익산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 267066
+  },
+  {
+   "lafCd": "4514000",
+   "name": "전북특별자치도 정읍시",
+   "shortName": "정읍시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 101123
+  },
+  {
+   "lafCd": "4515000",
+   "name": "전북특별자치도 남원시",
+   "shortName": "남원시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 74272
+  },
+  {
+   "lafCd": "4516000",
+   "name": "전북특별자치도 김제시",
+   "shortName": "김제시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4500000",
+   "population": 81676
+  },
+  {
+   "lafCd": "4571000",
+   "name": "전북특별자치도 완주군",
+   "shortName": "완주군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 100444
+  },
+  {
+   "lafCd": "4572000",
+   "name": "전북특별자치도 진안군",
+   "shortName": "진안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 24249
+  },
+  {
+   "lafCd": "4573000",
+   "name": "전북특별자치도 무주군",
+   "shortName": "무주군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 22787
+  },
+  {
+   "lafCd": "4574000",
+   "name": "전북특별자치도 장수군",
+   "shortName": "장수군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 20922
+  },
+  {
+   "lafCd": "4575000",
+   "name": "전북특별자치도 임실군",
+   "shortName": "임실군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 25259
+  },
+  {
+   "lafCd": "4576000",
+   "name": "전북특별자치도 순창군",
+   "shortName": "순창군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 27714
+  },
+  {
+   "lafCd": "4577000",
+   "name": "전북특별자치도 고창군",
+   "shortName": "고창군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 50396
+  },
+  {
+   "lafCd": "4578000",
+   "name": "전북특별자치도 부안군",
+   "shortName": "부안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4500000",
+   "population": 47220
+  },
+  {
+   "lafCd": "4600000",
+   "name": "전라남도",
+   "shortName": "전남",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4600000",
+   "population": 1779135
+  },
+  {
+   "lafCd": "4611000",
+   "name": "전라남도 목포시",
+   "shortName": "목포시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4600000",
+   "population": 202003
+  },
+  {
+   "lafCd": "4612000",
+   "name": "전라남도 여수시",
+   "shortName": "여수시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4600000",
+   "population": 263284
+  },
+  {
+   "lafCd": "4613000",
+   "name": "전라남도 순천시",
+   "shortName": "순천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4600000",
+   "population": 275492
+  },
+  {
+   "lafCd": "4614000",
+   "name": "전라남도 나주시",
+   "shortName": "나주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4600000",
+   "population": 117076
+  },
+  {
+   "lafCd": "4615000",
+   "name": "전라남도 광양시",
+   "shortName": "광양시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4600000",
+   "population": 155259
+  },
+  {
+   "lafCd": "4671000",
+   "name": "전라남도 담양군",
+   "shortName": "담양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 44177
+  },
+  {
+   "lafCd": "4672000",
+   "name": "전라남도 곡성군",
+   "shortName": "곡성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 27287
+  },
+  {
+   "lafCd": "4673000",
+   "name": "전라남도 구례군",
+   "shortName": "구례군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 23803
+  },
+  {
+   "lafCd": "4674000",
+   "name": "전라남도 고흥군",
+   "shortName": "고흥군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 59455
+  },
+  {
+   "lafCd": "4675000",
+   "name": "전라남도 보성군",
+   "shortName": "보성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 36858
+  },
+  {
+   "lafCd": "4676000",
+   "name": "전라남도 화순군",
+   "shortName": "화순군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 60215
+  },
+  {
+   "lafCd": "4677000",
+   "name": "전라남도 장흥군",
+   "shortName": "장흥군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 34201
+  },
+  {
+   "lafCd": "4678000",
+   "name": "전라남도 강진군",
+   "shortName": "강진군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 31799
+  },
+  {
+   "lafCd": "4679000",
+   "name": "전라남도 해남군",
+   "shortName": "해남군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 62188
+  },
+  {
+   "lafCd": "4680000",
+   "name": "전라남도 영암군",
+   "shortName": "영암군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 50069
+  },
+  {
+   "lafCd": "4681000",
+   "name": "전라남도 무안군",
+   "shortName": "무안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 95592
+  },
+  {
+   "lafCd": "4682000",
+   "name": "전라남도 함평군",
+   "shortName": "함평군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 29458
+  },
+  {
+   "lafCd": "4683000",
+   "name": "전라남도 영광군",
+   "shortName": "영광군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 53526
+  },
+  {
+   "lafCd": "4684000",
+   "name": "전라남도 장성군",
+   "shortName": "장성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 42958
+  },
+  {
+   "lafCd": "4685000",
+   "name": "전라남도 완도군",
+   "shortName": "완도군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 44613
+  },
+  {
+   "lafCd": "4686000",
+   "name": "전라남도 진도군",
+   "shortName": "진도군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 27964
+  },
+  {
+   "lafCd": "4687000",
+   "name": "전라남도 신안군",
+   "shortName": "신안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4600000",
+   "population": 41858
+  },
+  {
+   "lafCd": "4700000",
+   "name": "경상북도",
+   "shortName": "경북",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4700000",
+   "population": 2506526
+  },
+  {
+   "lafCd": "4711000",
+   "name": "경상북도 포항시",
+   "shortName": "포항시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 488707
+  },
+  {
+   "lafCd": "4712000",
+   "name": "경상북도 경주시",
+   "shortName": "경주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 244055
+  },
+  {
+   "lafCd": "4713000",
+   "name": "경상북도 김천시",
+   "shortName": "김천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 133791
+  },
+  {
+   "lafCd": "4714000",
+   "name": "경상북도 안동시",
+   "shortName": "안동시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 152610
+  },
+  {
+   "lafCd": "4715000",
+   "name": "경상북도 구미시",
+   "shortName": "구미시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 403883
+  },
+  {
+   "lafCd": "4716000",
+   "name": "경상북도 영주시",
+   "shortName": "영주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 97162
+  },
+  {
+   "lafCd": "4717000",
+   "name": "경상북도 영천시",
+   "shortName": "영천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 95185
+  },
+  {
+   "lafCd": "4718000",
+   "name": "경상북도 상주시",
+   "shortName": "상주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 89888
+  },
+  {
+   "lafCd": "4719000",
+   "name": "경상북도 문경시",
+   "shortName": "문경시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 65348
+  },
+  {
+   "lafCd": "4720000",
+   "name": "경상북도 경산시",
+   "shortName": "경산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4700000",
+   "population": 263853
+  },
+  {
+   "lafCd": "4772000",
+   "name": "경상북도 의성군",
+   "shortName": "의성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 47902
+  },
+  {
+   "lafCd": "4773000",
+   "name": "경상북도 청송군",
+   "shortName": "청송군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 23363
+  },
+  {
+   "lafCd": "4774000",
+   "name": "경상북도 영양군",
+   "shortName": "영양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 15941
+  },
+  {
+   "lafCd": "4775000",
+   "name": "경상북도 영덕군",
+   "shortName": "영덕군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 32698
+  },
+  {
+   "lafCd": "4776000",
+   "name": "경상북도 청도군",
+   "shortName": "청도군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 40117
+  },
+  {
+   "lafCd": "4777000",
+   "name": "경상북도 고령군",
+   "shortName": "고령군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 29667
+  },
+  {
+   "lafCd": "4778000",
+   "name": "경상북도 성주군",
+   "shortName": "성주군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 40720
+  },
+  {
+   "lafCd": "4779000",
+   "name": "경상북도 칠곡군",
+   "shortName": "칠곡군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 104842
+  },
+  {
+   "lafCd": "4780000",
+   "name": "경상북도 예천군",
+   "shortName": "예천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 53887
+  },
+  {
+   "lafCd": "4781000",
+   "name": "경상북도 봉화군",
+   "shortName": "봉화군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 28315
+  },
+  {
+   "lafCd": "4782000",
+   "name": "경상북도 울진군",
+   "shortName": "울진군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 45896
+  },
+  {
+   "lafCd": "4783000",
+   "name": "경상북도 울릉군",
+   "shortName": "울릉군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4700000",
+   "population": 8696
+  },
+  {
+   "lafCd": "4800000",
+   "name": "경상남도",
+   "shortName": "경남",
+   "level": "광역",
+   "kind": "도",
+   "provinceCd": "4800000",
+   "population": 3207383
+  },
+  {
+   "lafCd": "4811000",
+   "name": "경상남도 창원시",
+   "shortName": "창원시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 990898
+  },
+  {
+   "lafCd": "4813000",
+   "name": "경상남도 진주시",
+   "shortName": "진주시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 335939
+  },
+  {
+   "lafCd": "4815000",
+   "name": "경상남도 통영시",
+   "shortName": "통영시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 116667
+  },
+  {
+   "lafCd": "4816000",
+   "name": "경상남도 사천시",
+   "shortName": "사천시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 107935
+  },
+  {
+   "lafCd": "4817000",
+   "name": "경상남도 김해시",
+   "shortName": "김해시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 533035
+  },
+  {
+   "lafCd": "4818000",
+   "name": "경상남도 밀양시",
+   "shortName": "밀양시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 99252
+  },
+  {
+   "lafCd": "4819000",
+   "name": "경상남도 거제시",
+   "shortName": "거제시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 231178
+  },
+  {
+   "lafCd": "4820000",
+   "name": "경상남도 양산시",
+   "shortName": "양산시",
+   "level": "기초",
+   "kind": "시",
+   "provinceCd": "4800000",
+   "population": 361155
+  },
+  {
+   "lafCd": "4871000",
+   "name": "경상남도 의령군",
+   "shortName": "의령군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 24636
+  },
+  {
+   "lafCd": "4872000",
+   "name": "경상남도 함안군",
+   "shortName": "함안군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 57558
+  },
+  {
+   "lafCd": "4873000",
+   "name": "경상남도 창녕군",
+   "shortName": "창녕군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 54900
+  },
+  {
+   "lafCd": "4874000",
+   "name": "경상남도 고성군",
+   "shortName": "고성군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 47099
+  },
+  {
+   "lafCd": "4875000",
+   "name": "경상남도 남해군",
+   "shortName": "남해군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 40770
+  },
+  {
+   "lafCd": "4876000",
+   "name": "경상남도 하동군",
+   "shortName": "하동군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 39974
+  },
+  {
+   "lafCd": "4877000",
+   "name": "경상남도 산청군",
+   "shortName": "산청군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 32745
+  },
+  {
+   "lafCd": "4878000",
+   "name": "경상남도 함양군",
+   "shortName": "함양군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 35472
+  },
+  {
+   "lafCd": "4879000",
+   "name": "경상남도 거창군",
+   "shortName": "거창군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 58980
+  },
+  {
+   "lafCd": "4880000",
+   "name": "경상남도 합천군",
+   "shortName": "합천군",
+   "level": "기초",
+   "kind": "군",
+   "provinceCd": "4800000",
+   "population": 39190
+  },
+  {
+   "lafCd": "4900000",
+   "name": "제주특별자치도",
+   "shortName": "제주",
+   "level": "광역",
+   "kind": "특별자치도",
+   "provinceCd": "4900000",
+   "population": 664792
+  }
+ ]
+}
