@@ -106,3 +106,31 @@ describe("compare_regions", () => {
     expect(text).toContain("주의: 특별시·광역시는");
   });
 });
+
+describe("get_execution", () => {
+  const mk = (fyr: string, cash: number, spent: number) => [
+    rawRow({ fyr, dbiz_nm: "문화회관 건립", dbiz_cd: "H", cpl_amt: cash, bdg_cash_amt: cash, ep_amt: spent }),
+    rawRow({ fyr, dbiz_nm: "경로당 운영", dbiz_cd: "A", cpl_amt: 10e8, bdg_cash_amt: 10e8, ep_amt: 9.5e8 }),
+  ];
+  const d = deps({
+    "1120000:2023:20231231": mk("2023", 50e8, 0),
+    "1120000:2024:20241231": mk("2024", 50e8, 0),
+    "1120000:2025:20251231": mk("2025", 30e8, 1e8),
+  });
+
+  it("기본은 지난 회계연도, 연속 저집행과 불용·이월 한계를 밝힌다", async () => {
+    const { text } = await call(d, "get_execution", { region: "도봉구" });
+    expect(text).toContain("도봉구 2025년 세출 집행 실적");
+    expect(text).toContain("3년 연속 집행률 50% 미만");
+    expect(text).toMatch(/문화회관 건립 \| 복지정책과 \| 0\.0% \(50\.0억원\) \| 0\.0% \(50\.0억원\) \| 3\.3% \(30\.0억원\)/);
+    expect(text).not.toMatch(/경로당 운영 \| 복지정책과 \| 95/);
+    expect(text).toContain("불용액과 다음 해 이월액이 합쳐진");
+  });
+
+  it("일부 연도 자료가 없으면 받은 해만으로 보고 밝힌다", async () => {
+    const d2 = deps({ "1120000:2024:20241231": mk("2024", 50e8, 0), "1120000:2025:20251231": mk("2025", 30e8, 1e8) });
+    const { text } = await call(d2, "get_execution", { region: "도봉구" });
+    expect(text).toContain("2023년 자료 없음");
+    expect(text).toContain("2년 연속");
+  });
+});
