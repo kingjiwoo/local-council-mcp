@@ -1,3 +1,4 @@
+import { LawClient } from "./law/client.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadCouncils } from "./councils/load.js";
 import type { Council } from "./councils/schema.js";
@@ -28,6 +29,7 @@ const INSTRUCTIONS = [
 
 export interface ServerDeps {
   lofin: LofinClient;
+  law: LawClient;
   councils: Map<string, Council>;
   regions: RegionIndex;
   finance: FinanceData;
@@ -37,6 +39,7 @@ export function defaultDeps(): ServerDeps {
   const lofin = new LofinClient({ apiKey: config.lofinApiKey });
   return {
     lofin,
+    law: new LawClient({ oc: config.lawOc }),
     councils: loadCouncils(config.councilsDir),
     regions: RegionIndex.fromFile(config.regionsPath),
     finance: new FinanceData(lofin),
