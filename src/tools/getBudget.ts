@@ -127,7 +127,9 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       // 재원 구성
       out.push(
         "",
-        `재원: 국비 ${formatEok(total.natl)}, ${region.level === "기초" ? "시도비" : "시도비"} ${formatEok(total.prov)}, ${region.level === "기초" ? "자체(시군구비)" : "자체"} ${formatEok(total.local)}, 기타 ${formatEok(total.etc)}`,
+        region.level === "기초"
+          ? `재원: 국비 ${formatEok(total.natl)}, 시도비 ${formatEok(total.prov)}, 자체(시군구비) ${formatEok(total.local)}, 기타 ${formatEok(total.etc)}`
+          : `재원: 국비 ${formatEok(total.natl)}, 자체(시도비) ${formatEok(total.prov + total.local)}, 기타 ${formatEok(total.etc)}`,
       );
 
       if (prevRows) {
