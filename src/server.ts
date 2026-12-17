@@ -1,0 +1,42 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { loadCouncils } from "./councils/load.js";
+import type { Council } from "./councils/schema.js";
+import { config } from "./config.js";
+import { DATA_LIMITS } from "./format.js";
+import { LofinClient } from "./lofin/client.js";
+
+export const SERVER_NAME = "지방의회 MCP";
+export const SERVER_VERSION = "0.1.0";
+
+const INSTRUCTIONS = [
+  "지방의원(광역·기초)의 예산 심의, 결산 심사, 행정사무감사, 구정·시정질문을 돕는 재정 데이터 서버입니다.",
+  "응답은 표 → 한두 줄 요약 → 출처와 기준일 순서로 쓰고, 금액은 억원으로 통일합니다.",
+  "도구가 '확인하지 못함'을 돌려주면 '없다'고 말하지 말고 확인하지 못했다고 전하세요.",
+  "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
+  DATA_LIMITS,
+  "조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
+].join("\n");
+
+export interface ServerDeps {
+  lofin: LofinClient;
+  councils: Map<string, Council>;
+}
+
+export function defaultDeps(): ServerDeps {
+  return {
+    lofin: new LofinClient({ apiKey: config.lofinApiKey }),
+    councils: loadCouncils(config.councilsDir),
+  };
+}
+
+/**
+ * MCP 서버를 만든다. 도구·프롬프트·리소스는 이후 PR에서 여기에 등록한다.
+ * 원격(HTTP)에서는 요청마다 새로 만들므로 무거운 초기화는 deps로 밖에서 한 번만 한다.
+ */
+export function createServer(_deps: ServerDeps): McpServer {
+  const server = new McpServer(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { instructions: INSTRUCTIONS },
+  );
+  return server;
+}
