@@ -1,0 +1,51 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { describe, expect, it } from "vitest";
+import { LawClient } from "../src/law/client.js";
+import { createServer, defaultDeps } from "../src/mcp-server.js";
+
+/** 키가 없으면(현재 Vercel) 조례 도구가 생기기 전과 같은 도구·안내문·프롬프트 */
+async function open(oc?: string) {
+  const server = createServer({ ...defaultDeps(), law: new LawClient({ oc }) });
+  const client = new Client({ name: "t", version: "0" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  return client;
+}
+
+async function snapshot(oc?: string) {
+  const c = await open(oc);
+  const tools = (await c.listTools()).tools.map((t) => t.name).sort();
+  const instructions = c.getInstructions() ?? "";
+  const prompts = (await c.listPrompts()).prompts;
+  const desc = prompts.find((p) => p.name === "ordinance_cost_reference")!.description;
+  const body = (await c.getPrompt({ name: "ordinance_cost_reference", arguments: { region: "도봉구", topic: "청년 월세" } })).messages
+    .map((m) => (m.content as { text: string }).text)
+    .join("\n");
+  const rules = (await c.getPrompt({ name: "budget_questions", arguments: { region: "도봉구" } }).catch(() => null))?.messages
+    .map((m) => (m.content as { text: string }).text)
+    .join("\n");
+  await c.close();
+  return { tools, instructions, desc, body, rules: rules ?? "" };
+}
+
+describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
+  it("키 없음: 조례 도구·안내가 없다", async () => {
+    const s = await snapshot();
+    expect(s.tools).toEqual(["compare_regions", "get_budget", "get_execution", "resolve_region"]);
+    expect(s.instructions).not.toMatch(/get_committee_scope|ordinance_gap/);
+    expect(s.instructions).toContain("조례·규칙은 korean-law MCP");
+    expect(s.desc).toBe("같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. korean-law MCP와 함께 씁니다.");
+    expect(s.body).toContain("1. korean-law MCP로 같은 취지의 다른 자치단체 조례를 찾습니다");
+    expect(s.body).not.toMatch(/get_committee_scope|ordinance_gap/);
+  });
+
+  it("키 있음: 조례 도구와 안내를 붙인다", async () => {
+    const s = await snapshot("x");
+    expect(s.tools).toEqual(["compare_regions", "get_budget", "get_committee_scope", "get_execution", "ordinance_gap", "resolve_region"]);
+    expect(s.instructions).toContain("get_committee_scope");
+    expect(s.body).toContain("1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=");
+    expect(s.body).toContain("base='도봉구'");
+    expect(s.body).toContain("get_committee_scope로 의회 조례의 소관 조문");
+  });
+});

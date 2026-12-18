@@ -9,7 +9,7 @@ import type { ServerDeps } from "../mcp-server.js";
 import { mapLimit, pickRegion, text } from "./common.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
-interface RegionStat {
+export interface RegionStat {
   region: Region;
   status: "ok" | "empty" | "unavailable";
   reason?: string;
@@ -50,46 +50,9 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
     },
     async (args) => {
       // 1) 비교 대상 정하기
-      let base: Region | undefined;
-      if (args.base) {
-        const p = pickRegion(deps.regions, args.base);
-        if ("message" in p) return text(p.message, true);
-        base = p.region;
-      }
-      let targets: Region[];
-      let basis: string;
-      let caution: string | undefined;
-      if (args.regions?.length) {
-        targets = [];
-        for (const q of args.regions) {
-          const p = pickRegion(deps.regions, q);
-          if ("message" in p) return text(p.message, true);
-          targets.push(p.region);
-        }
-        if (base && !targets.some((t) => t.lafCd === base!.lafCd)) targets.unshift(base);
-        basis = "지정한 자치단체";
-      } else if (base) {
-        if (args.group === "province_all") {
-          if (base.level === "광역") {
-            targets = deps.regions.all.filter((r) => r.level === "광역");
-            basis = "전국 광역자치단체 17곳";
-          } else {
-            targets = deps.regions.localsOf(base.provinceCd);
-            basis = `${deps.regions.get(base.provinceCd)?.name ?? ""}의 모든 기초자치단체 ${targets.length}곳`;
-          }
-        } else {
-          const g = deps.regions.peers(base, args.peer_count);
-          targets = [base, ...g.peers.map((p) => p.region)];
-          basis = g.basis;
-          caution = g.caution;
-        }
-      } else {
-        return text("base 또는 regions 중 하나는 있어야 합니다.", true);
-      }
-      targets = [...new Map(targets.map((t) => [t.lafCd, t])).values()];
-      const levels = new Set(targets.map((t) => t.level));
-      if (levels.size > 1) caution = (caution ? caution + " " : "") + "광역과 기초가 섞여 있어 규모와 비중을 그대로 비교하기 어렵습니다.";
-      if (targets.some((t) => t.level === "광역") && !caution) caution = deps.regions.peers(targets[0]!, 1).caution;
+      const sel = selectTargets(deps, args);
+      if ("message" in sel) return text(sel.message, true);
+      const { base, targets, basis, caution } = sel;
 
       // 2) 자료 받기
       const year = args.year ?? deps.finance.currentYear();
@@ -180,4 +143,52 @@ export function statOf(region: Region, cur: YearData, prev: YearData, filter: Re
     rate: prevTarget === undefined ? undefined : prevTarget === 0 ? (target === 0 ? 0 : Infinity) : target / prevTarget - 1,
     count: rows.length,
   };
+}
+
+/** base·regions·group으로 비교 대상을 정한다(compare_regions, ordinance_gap 공용) */
+export function selectTargets(
+  deps: ServerDeps,
+  args: { base?: string; regions?: string[]; group: "peers" | "province_all"; peer_count: number },
+): { base?: Region; targets: Region[]; basis: string; caution?: string } | { message: string } {
+  let base: Region | undefined;
+  if (args.base) {
+    const p = pickRegion(deps.regions, args.base);
+    if ("message" in p) return p;
+    base = p.region;
+  }
+  let targets: Region[];
+  let basis: string;
+  let caution: string | undefined;
+  if (args.regions?.length) {
+    targets = [];
+    for (const q of args.regions) {
+      const p = pickRegion(deps.regions, q);
+      if ("message" in p) return p;
+      targets.push(p.region);
+    }
+    if (base && !targets.some((t) => t.lafCd === base!.lafCd)) targets.unshift(base);
+    basis = "지정한 자치단체";
+  } else if (base) {
+    if (args.group === "province_all") {
+      if (base.level === "광역") {
+        targets = deps.regions.all.filter((r) => r.level === "광역");
+        basis = "전국 광역자치단체 17곳";
+      } else {
+        targets = deps.regions.localsOf(base.provinceCd);
+        basis = `${deps.regions.get(base.provinceCd)?.name ?? ""}의 모든 기초자치단체 ${targets.length}곳`;
+      }
+    } else {
+      const g = deps.regions.peers(base, args.peer_count);
+      targets = [base, ...g.peers.map((p) => p.region)];
+      basis = g.basis;
+      caution = g.caution;
+    }
+  } else {
+    return { message: "base 또는 regions 중 하나는 있어야 합니다." };
+  }
+  targets = [...new Map(targets.map((t) => [t.lafCd, t])).values()];
+  const levels = new Set(targets.map((t) => t.level));
+  if (levels.size > 1) caution = (caution ? caution + " " : "") + "광역과 기초가 섞여 있어 규모와 비중을 그대로 비교하기 어렵습니다.";
+  if (targets.some((t) => t.level === "광역") && !caution) caution = deps.regions.peers(targets[0]!, 1).caution;
+  return { base, targets, basis, caution };
 }

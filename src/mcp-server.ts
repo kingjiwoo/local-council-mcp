@@ -1,3 +1,4 @@
+import { LawClient } from "./law/client.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadCouncils } from "./councils/load.js";
 import type { Council } from "./councils/schema.js";
@@ -10,24 +11,38 @@ import { RegionIndex } from "./regions/index.js";
 import { registerResources } from "./resources.js";
 import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
+import { registerGetCommitteeScope } from "./tools/getCommitteeScope.js";
 import { registerGetExecution } from "./tools/getExecution.js";
+import { registerOrdinanceGap } from "./tools/ordinanceGap.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
 
 export const SERVER_NAME = "지방의회 MCP";
 export const SERVER_VERSION = "0.1.0";
 
-const INSTRUCTIONS = [
+/**
+ * 서버 안내문. 조례 도구(get_committee_scope, ordinance_gap)는 법령정보센터 인증키(LAW_OC)가 있을 때만 등록하고 안내한다.
+ * 키가 없으면(현재 Vercel) 조례 도구가 생기기 전과 같은 안내문·도구·프롬프트를 보여 준다.
+ */
+export function serverInstructions(hasLaw: boolean): string {
+  return [
   "지방의원(광역·기초)의 예산 심의, 결산 심사, 행정사무감사, 구정·시정질문을 돕는 재정 데이터 서버입니다.",
   "응답은 표 → 한두 줄 요약 → 출처와 기준일 순서로 쓰고, 금액은 억원으로 통일합니다.",
   "도구가 '확인하지 못함'을 돌려주면 '없다'고 말하지 말고 확인하지 못했다고 전하세요.",
   "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
   DATA_LIMITS,
   "의원 업무 결과물은 프롬프트(speech_evidence 발언 근거, data_request 자료요구서, budget_questions 질의서, ordinance_cost_reference 조례 비용참고)에서 시작할 수 있습니다. 용어는 council://glossary를 참고하세요.",
-  "조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
-].join("\n");
+  ...(hasLaw
+    ? [
+        "상임위 소관으로 보려면 get_committee_scope로 의회 조례의 소관 조문을 확인한 뒤 departments로 조회하고, 어떤 부서를 소관으로 봤는지 밝히세요.",
+        "조례·규칙 검색은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요.",
+      ]
+    : ["조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요."]),
+  ].join("\n");
+}
 
 export interface ServerDeps {
   lofin: LofinClient;
+  law: LawClient;
   councils: Map<string, Council>;
   regions: RegionIndex;
   finance: FinanceData;
@@ -37,6 +52,7 @@ export function defaultDeps(): ServerDeps {
   const lofin = new LofinClient({ apiKey: config.lofinApiKey });
   return {
     lofin,
+    law: new LawClient({ oc: config.lawOc }),
     councils: loadCouncils(config.councilsDir),
     regions: RegionIndex.fromFile(config.regionsPath),
     finance: new FinanceData(lofin),
@@ -57,13 +73,17 @@ export function createServer(deps: ServerDeps): McpServer {
         { src: `${config.publicUrl}/icon-192.png`, mimeType: "image/png", sizes: ["192x192"] },
       ],
     },
-    { instructions: INSTRUCTIONS },
+    { instructions: serverInstructions(deps.law.hasKey) },
   );
   registerResolveRegion(server, deps);
   registerGetBudget(server, deps);
   registerCompareRegions(server, deps);
   registerGetExecution(server, deps);
+  if (deps.law.hasKey) {
+    registerGetCommitteeScope(server, deps);
+    registerOrdinanceGap(server, deps);
+  }
   registerResources(server, deps);
-  registerPrompts(server);
+  registerPrompts(server, { law: deps.law.hasKey });
   return server;
 }

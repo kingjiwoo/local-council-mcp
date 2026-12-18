@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
 import { loadCouncils } from "../src/councils/load.js";
 import { FinanceData } from "../src/finance/data.js";
+import { LawClient } from "../src/law/client.js";
 import { LofinClient, type Row } from "../src/lofin/client.js";
 import { RegionIndex } from "../src/regions/index.js";
 import { createServer, type ServerDeps } from "../src/mcp-server.js";
@@ -15,6 +16,7 @@ function deps(data: Record<string, Row[]>): ServerDeps {
   const lofin = new LofinClient({ apiKey: "k", fetchImpl: fakeHub(data), backoffMs: 0 });
   return {
     lofin,
+    law: new LawClient(),
     councils: loadCouncils(config.councilsDir),
     regions: RegionIndex.fromFile(config.regionsPath),
     finance: new FinanceData(lofin, { now: () => NOW }),

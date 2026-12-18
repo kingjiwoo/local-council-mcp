@@ -1,3 +1,4 @@
+import { LawClient } from "../src/law/client.js";
 import { describe, expect, it } from "vitest";
 import { allow, handleMcp } from "../src/handler.js";
 import { defaultDeps } from "../src/mcp-server.js";
@@ -10,7 +11,8 @@ const rpc = (body: unknown, ip = "1.1.1.1") =>
   });
 
 describe("웹 표준 MCP 핸들러 (Vercel)", () => {
-  const deps = defaultDeps();
+  // 법령정보센터 키 유무와 상관없이 같게: 키 없는 배포(Vercel)와 같은 상태
+  const deps = { ...defaultDeps(), law: new LawClient() };
 
   it("initialize와 tools/list", async () => {
     const init = await handleMcp(
