@@ -7,6 +7,7 @@
  */
 import type { Region } from "../regions/types.js";
 import type { LawClient, LawOutcome, OrdinArticle, OrdinItem, OrdinText } from "./client.js";
+import { isOrgOf, lawOrgCode, lawOrgNames } from "./orgs.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 
@@ -29,26 +30,41 @@ export function councilName(region: Region): string {
 
 const MAX_PAGES = 3;
 
-/** 이름에 검색어가 들어간 그 자치단체의 자치법규를 모두(최대 3쪽) 받는다 */
+/**
+ * 검색어들로 그 자치단체의 자치법규를 모은다(검색어마다 최대 3쪽, 광역 기관코드로 범위를 좁힘).
+ * 검색은 낱말 AND라 '서울특별시의회'만으로는 전국 1,000건이 넘어 원하는 조례가 뒤로 밀린다.
+ */
 async function searchOrg(
   law: LawClient,
   region: Region,
-  query: string,
+  queries: string[],
   keep: (it: OrdinItem) => boolean,
 ): Promise<LawOutcome<{ items: OrdinItem[]; complete: boolean }>> {
-  const out: OrdinItem[] = [];
-  let total = 0;
-  for (let page = 1; page <= MAX_PAGES; page++) {
-    const r = await law.searchOrdinance({ query, display: 100, page });
-    if (r.kind === "unavailable") return r;
-    if (r.kind === "empty") break;
-    total = r.value.total;
-    out.push(...r.value.items);
-    if (page * 100 >= total) break;
+  const org = lawOrgCode(region);
+  const seen = new Map<string, OrdinItem>();
+  let complete = true;
+  for (const query of queries) {
+    let got = 0;
+    let total = 0;
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const r = await law.searchOrdinance({ query, display: 100, page, org });
+      if (r.kind === "unavailable") return r;
+      if (r.kind === "empty") break;
+      total = r.value.total;
+      got += r.value.items.length;
+      for (const it of r.value.items) if (isOrgOf(region, it.org) && keep(it)) seen.set(it.seq, it);
+      if (page * 100 >= total) break;
+    }
+    if (got < total) complete = false;
   }
-  const mine = out.filter((it) => squash(it.org) === squash(region.name) && keep(it));
-  if (!mine.length) return { kind: "empty" };
-  return { kind: "ok", value: { items: mine, complete: out.length >= total } };
+  if (!seen.size) return { kind: "empty" };
+  return { kind: "ok", value: { items: [...seen.values()], complete } };
+}
+
+/** 의회 자치법규 검색어: 위원회 조례·상임위원회 조례 / 기본 조례 / 회의규칙 */
+export function councilQueries(region: Region): string[] {
+  const c = `${shortOrgName(region)}의회`;
+  return [`${c} 위원회`, `${c} 기본 조례`, `${c} 회의규칙`];
 }
 
 export interface CouncilCandidate extends OrdinItem {
@@ -61,9 +77,10 @@ export async function findCouncilOrdinances(
   law: LawClient,
   region: Region,
 ): Promise<LawOutcome<{ query: string; candidates: CouncilCandidate[]; complete: boolean }>> {
-  const council = squash(councilName(region));
-  const query = `${shortOrgName(region)}의회`;
-  const r = await searchOrg(law, region, query, (it) => squash(it.name).startsWith(council));
+  const councils = lawOrgNames(region).map((n) => `${n}의회`);
+  const queries = councilQueries(region);
+  const query = queries.map((q) => `'${q}'`).join(", ");
+  const r = await searchOrg(law, region, queries, (it) => councils.some((c) => squash(it.name).startsWith(c)));
   if (r.kind !== "ok") return r;
   const candidates: CouncilCandidate[] = [];
   for (const it of r.value.items) {
@@ -106,7 +123,8 @@ export async function findJurisdiction(
 > {
   const found = await findCouncilOrdinances(law, region);
   if (found.kind === "unavailable") return found;
-  if (found.kind === "empty") return { kind: "not_found", query: `${shortOrgName(region)}의회`, checked: [], complete: true };
+  if (found.kind === "empty")
+    return { kind: "not_found", query: councilQueries(region).map((q) => `'${q}'`).join(", "), checked: [], complete: true };
   const checked: CouncilCandidate[] = [];
   for (const c of found.value.candidates.slice(0, 4)) {
     const t = await law.getOrdinance(c.seq);
@@ -121,8 +139,9 @@ export async function findJurisdiction(
 
 /** 집행기관 행정기구 설치 조례 시행규칙(국 아래 과 목록) */
 export async function findOrgRule(law: LawClient, region: Region): Promise<LawOutcome<OrdinText>> {
-  const query = `${shortOrgName(region)} 행정기구 설치 조례 시행규칙`;
-  const r = await searchOrg(law, region, query, (it) => /행정기구.*시행규칙/.test(squash(it.name)) && !squash(it.name).includes("의회"));
+  // 이름이 「○○ 행정기구 설치 조례 시행규칙」(서울·부산 등)이거나 「경기도 행정기구 및 정원 조례 시행규칙」
+  const query = `${shortOrgName(region)} 행정기구 시행규칙`;
+  const r = await searchOrg(law, region, [query], (it) => /행정기구.*시행규칙/.test(squash(it.name)) && !squash(it.name).includes("의회"));
   if (r.kind !== "ok") return r;
   const pick = [...r.value.items].sort((a, b) => b.effective.localeCompare(a.effective))[0]!;
   return law.getOrdinance(pick.seq);

@@ -4,7 +4,7 @@ import { LawClient, parseSearchXml } from "../src/law/client.js";
 import { fakeLaw } from "./helpers.js";
 
 const fx = (f: string) => readFileSync(new URL(`./fixtures/law/${f}`, import.meta.url), "utf8");
-const SEARCH = fx("search_dobong_council.xml");
+const SEARCH = fx("search_dobong_uihoe_rule.xml");
 const TEXT = fx("ordin_2160349.json");
 
 describe("LawClient", () => {
@@ -18,14 +18,18 @@ describe("LawClient", () => {
 
   it("목록 XML을 읽고 OC·target·type을 붙인다", async () => {
     const calls: URL[] = [];
-    const c = new LawClient({ oc: "test", fetchImpl: fakeLaw({ "도봉구의회 기본 조례": SEARCH }, {}, calls), backoffMs: 0 });
-    const r = await c.searchOrdinance({ query: "도봉구의회 기본 조례", knd: "30001" });
+    const c = new LawClient({ oc: "test", fetchImpl: fakeLaw({ "도봉구의회 회의규칙": SEARCH }, {}, calls), backoffMs: 0 });
+    const r = await c.searchOrdinance({ query: "도봉구의회 회의규칙", knd: "30011", org: "6110000" });
     expect(r.kind).toBe("ok");
     if (r.kind !== "ok") return;
-    expect(r.value.total).toBe(2);
-    expect(r.value.items[0]).toMatchObject({ seq: "2160349", name: "서울특별시 도봉구의회 기본 조례", org: "서울특별시 도봉구", effective: "20260813" });
+    expect(r.value.total).toBe(4);
+    expect(r.value.items.find((i) => i.seq === "2080017")).toMatchObject({
+      name: "서울특별시 도봉구의회 회의규칙",
+      org: "서울특별시 도봉구",
+      kind: "규칙",
+    });
     const q = calls[0]!.searchParams;
-    expect([q.get("OC"), q.get("target"), q.get("type"), q.get("knd")]).toEqual(["test", "ordin", "XML", "30001"]);
+    expect([q.get("OC"), q.get("target"), q.get("type"), q.get("knd"), q.get("org")]).toEqual(["test", "ordin", "XML", "30011", "6110000"]);
   });
 
   it("결과 0건은 '없음', 다른 형식은 '확인하지 못함'", () => {
@@ -33,15 +37,26 @@ describe("LawClient", () => {
     expect(parseSearchXml("<Error>bad</Error>").kind).toBe("unavailable");
   });
 
-  it("본문 JSON에서 조문 제목과 내용을 꺼내 태그를 정리한다", async () => {
+  it("인증 실패는 HTTP 200 본문으로 와도 AUTH(확인하지 못함)", async () => {
+    for (const body of [fx("auth_error.xml"), fx("auth_error.json")]) {
+      const f = (async () => new Response(body)) as typeof fetch;
+      const c = new LawClient({ oc: "test", fetchImpl: f, backoffMs: 0 });
+      expect(await c.searchOrdinance({ query: "x" })).toMatchObject({ kind: "unavailable", code: "AUTH" });
+    }
+  });
+
+  it("본문 JSON에서 조문 제목과 내용을 꺼내 장 제목은 빼고, 글자는 그대로 둔 채 항·호·목 줄바꿈만 넣는다", async () => {
     const c = new LawClient({ oc: "test", fetchImpl: fakeLaw({}, { "2160349": TEXT }), backoffMs: 0 });
     const r = await c.getOrdinance("2160349");
     expect(r.kind).toBe("ok");
     if (r.kind !== "ok") return;
     expect(r.value.effective).toBe("20260813");
     const a35 = r.value.articles.find((a) => a.title.includes("소관"))!;
-    expect(a35.text).toContain("3. 복지건설위원회\n가. 복지가족국 소관에 속하는 사항");
+    expect(a35.text).toContain("3. 복지건설위원회\n  가. 복지가족국 소관에 속하는 사항");
     expect(a35.text).toContain("<개정 2023. 2. 23., 2024. 10. 31.>");
+    const raw = (JSON.parse(TEXT).LawService.조문.조 as { 조문여부: string; 조내용: string }[]).filter((a) => a.조문여부 !== "N");
+    expect(r.value.articles).toHaveLength(raw.length);
+    r.value.articles.forEach((a, i) => expect(a.text.replace(/\s/g, "")).toBe(raw[i]!.조내용.replace(/\s/g, "")));
   });
 
   it("HTML 안내 페이지(인증키·IP 미등록 등)는 '확인하지 못함'", async () => {
