@@ -59,10 +59,9 @@ async function call(d: ServerDeps, args: Record<string, unknown>) {
 const REGIONS = ["도봉구", "강북구", "노원구"];
 
 describe("ordinance_gap", () => {
-  it("인증키가 없으면 [UNCONFIRMED]", async () => {
+  it("인증키가 없으면 도구를 등록하지 않는다", async () => {
     const t = await call(deps(), { query: "청년 기본 조례", regions: REGIONS });
-    expect(t).toContain("[UNCONFIRMED]");
-    expect(t).toContain("compare_regions");
+    expect(t).toContain("not found");
   });
 
   it("검색 한 번(같은 광역이면 광역 기관코드로 좁힘)으로 유무를 나누고, 의회 규정과 다른 광역의 같은 이름은 빼며, '없다'고 단정하지 않는다", async () => {

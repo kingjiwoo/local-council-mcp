@@ -48,7 +48,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
       const minCash = args.min_cash_eok * 1e8;
       let committeeNote: string | undefined;
       if (args.committee) {
-        const cs = committeeScope(deps.councils, region, args.committee);
+        const cs = committeeScope(deps.councils, region, args.committee, deps.law.hasKey);
         if ("message" in cs) return text(cs.message, true);
         filter.departments = cs.departments;
         filter.fieldCodes = cs.fieldCodes;
