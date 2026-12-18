@@ -1,3 +1,4 @@
+import { LawClient } from "../src/law/client.js";
 import { describe, expect, it } from "vitest";
 import { allow, handleMcp } from "../src/handler.js";
 import { defaultDeps } from "../src/mcp-server.js";
@@ -10,7 +11,8 @@ const rpc = (body: unknown, ip = "1.1.1.1") =>
   });
 
 describe("웹 표준 MCP 핸들러 (Vercel)", () => {
-  const deps = defaultDeps();
+  // 법령정보센터 키 유무와 상관없이 같게: 키 없는 배포(Vercel)와 같은 상태
+  const deps = { ...defaultDeps(), law: new LawClient() };
 
   it("initialize와 tools/list", async () => {
     const init = await handleMcp(
@@ -24,7 +26,7 @@ describe("웹 표준 MCP 핸들러 (Vercel)", () => {
 
     const list = await handleMcp(rpc({ jsonrpc: "2.0", id: 2, method: "tools/list" }), { deps });
     const tools = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name).sort();
-    expect(tools).toEqual(["compare_regions", "get_budget", "get_committee_scope", "get_execution", "ordinance_gap", "resolve_region"]);
+    expect(tools).toEqual(["compare_regions", "get_budget", "get_execution", "resolve_region"]);
   });
 
   it("GET은 405", async () => {

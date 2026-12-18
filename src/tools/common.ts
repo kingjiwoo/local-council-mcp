@@ -40,13 +40,17 @@ export function committeeScope(
   councils: Map<string, import("../councils/schema.js").Council>,
   region: Region,
   name: string,
+  /** get_committee_scope가 등록돼 있는지(법령정보센터 인증키) */
+  hasLaw = false,
 ): { departments: string[]; fieldCodes: string[]; label: string; note?: string } | { message: string } {
   const council = [...councils.values()].find((c) => c.lafCd === region.lafCd);
   if (!council || !council.committees.length) {
     return {
       message:
         `${region.name} 의회의 상임위 소관 대응표는 이 서버에 없습니다(대응표는 선택 사항입니다). ` +
-        "get_committee_scope로 그 의회의 상임위 소관 조문(의회 기본 조례, 위원회 조례 등)을 확인해 소관 실국·부서를 정한 뒤, " +
+        (hasLaw
+          ? "get_committee_scope로 그 의회의 상임위 소관 조문(의회 기본 조례, 위원회 조례 등)을 확인해 소관 실국·부서를 정한 뒤, "
+          : "그 의회의 상임위 소관을 정한 조례(의회 기본 조례, 위원회 조례 등)를 법령 검색 도구로 확인해 소관 실국·부서를 정한 뒤, ") +
         "committee 없이 departments=[소관 실국·부서 이름]으로 다시 조회하세요. 조례를 확인하지 못했으면 분야(field)로 조회하고, " +
         "어느 쪽이든 어떤 부서·분야를 소관으로 봤는지 사용자에게 밝히세요.",
     };

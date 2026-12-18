@@ -54,11 +54,9 @@ describe("get_committee_scope", () => {
     expect(t).toContain("복지건설위원회");
   });
 
-  it("인증키가 없으면 [UNCONFIRMED]와 대안 안내, 재정 도구는 영향 없음", async () => {
+  it("인증키가 없으면 도구를 등록하지 않는다", async () => {
     const t = await call(deps(), { region: "도봉구", source: "ordinance" });
-    expect(t).toContain("[UNCONFIRMED]");
-    expect(t).toContain("LAW_OC");
-    expect(t).toContain("departments");
+    expect(t).toContain("not found");
   });
 
   it("조례에서 소관 조문을 찾아 원문과 출처(조문, 시행일, 일련번호)를 돌려준다", async () => {

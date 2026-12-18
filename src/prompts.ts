@@ -6,14 +6,14 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-const COMMON_RULES = `
+const commonRules = (law: boolean) => `
 ## 공통 규칙
 - 숫자는 반드시 이 서버 도구가 돌려준 값만 씁니다. 추정하거나 계산을 지어내지 않습니다.
 - 도구가 '확인하지 못함'을 돌려주면 '없다'고 쓰지 말고 '확인하지 못함'으로 적습니다.
 - 금액은 억원으로 통일하고, 모든 수치 옆이나 끝에 출처와 기준일을 붙입니다.
 - 정당·특정 의원에게 유리하거나 불리한 해석, '방만하다', '부실하다' 같은 평가는 쓰지 않습니다. 수치는 '확인해 볼 만한 지점'으로만 제시합니다.
 - 지방재정365에는 의결된 확정 금액만 있습니다. '의회가 삭감했다/늘렸다'는 내용은 쓰지 않습니다.
-- committee로 조회했는데 대응표가 없다는 답이 오면, get_committee_scope로 의회 조례의 소관 조문을 확인해(필요하면 bureaus로 소속 과까지) departments로 다시 조회합니다. 소관으로 본 부서와 그 근거(조례 조문 또는 '확인하지 못해 분야 기준으로 봄')를 결과물에 적습니다.
+- committee로 조회했는데 대응표가 없다는 답이 오면, ${law ? "get_committee_scope로 의회 조례의 소관 조문을 확인해(필요하면 bureaus로 소속 과까지)" : "안내대로 의회 조례에서 소관 실국을 확인해"} departments로 다시 조회합니다. 소관으로 본 부서와 그 근거(조례 조문 또는 '확인하지 못해 분야 기준으로 봄')를 결과물에 적습니다.
 - 결과물은 의원이 그대로 고쳐 쓸 초안입니다. 마지막에 '확인이 필요한 점'을 짧게 적습니다.
 `.trim();
 
@@ -21,7 +21,9 @@ function msg(text: string) {
   return { messages: [{ role: "user" as const, content: { type: "text" as const, text } }] };
 }
 
-export function registerPrompts(server: McpServer): void {
+/** law: 법령정보센터 조례 도구(get_committee_scope, ordinance_gap)가 등록됐는지 */
+export function registerPrompts(server: McpServer, opts: { law: boolean } = { law: false }): void {
+  const COMMON_RULES = commonRules(opts.law);
   // C. 구정질문·5분 자유발언
   server.registerPrompt(
     "speech_evidence",
@@ -146,7 +148,9 @@ ${COMMON_RULES}
     "ordinance_cost_reference",
     {
       title: "조례 비용추계 참고자료",
-      description: "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. ordinance_gap으로 조례 유무를 찾고, 안 되면 korean-law MCP를 씁니다.",
+      description: opts.law
+        ? "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. ordinance_gap으로 조례 유무를 찾고, 안 되면 korean-law MCP를 씁니다."
+        : "같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. korean-law MCP와 함께 씁니다.",
       argsSchema: {
         region: z.string().describe("발의하는 의회의 자치단체. 예: 도봉구"),
         topic: z.string().describe("조례 취지. 예: 청년 월세 지원"),
@@ -158,8 +162,8 @@ ${COMMON_RULES}
 '${topic}' 조례를 ${region}에서 발의하려 합니다. 비용추계 참고자료를 만들어 주세요.
 
 ## 순서
-1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=[같은 취지의 다른 이름 2~4개], base='${region}', group='province_all'${keywords ? `, keywords='${keywords}'` : ""})으로 우리 광역 안에서 같은 취지 조례가 있는 곳과 찾지 못한 곳을 나눕니다. 자치단체마다 이름이 달라(예: '고립ㆍ은둔청년 지원' / '은둔형 외톨이 지원' / '사회적 고립청년 지원') 짧은 핵심 낱말로 여러 개 넣고, 결과 조례명 중 취지가 다른 것은 뺍니다.
-   '확인하지 못함'(법령정보센터 키 미설정 등)이 나오면 korean-law MCP(search_ordinance, ordinance_radar)로 찾고, 그것도 없으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다.
+${opts.law ? `1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=[같은 취지의 다른 이름 2~4개], base='${region}', group='province_all'${keywords ? `, keywords='${keywords}'` : ""})으로 우리 광역 안에서 같은 취지 조례가 있는 곳과 찾지 못한 곳을 나눕니다. 자치단체마다 이름이 달라(예: '고립ㆍ은둔청년 지원' / '은둔형 외톨이 지원' / '사회적 고립청년 지원') 짧은 핵심 낱말로 여러 개 넣고, 결과 조례명 중 취지가 다른 것은 뺍니다.
+   '확인하지 못함'(법령정보센터 키 미설정 등)이 나오면 korean-law MCP(search_ordinance, ordinance_radar)로 찾고, 그것도 없으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다.` : "1. korean-law MCP로 같은 취지의 다른 자치단체 조례를 찾습니다(search_ordinance, ordinance_radar 등). 연결돼 있지 않으면 저에게 알려 주고 2단계부터 우리 광역 안에서만 봅니다."}
 2. 조례가 있는 자치단체 중 ${region}과 같은 광역이거나 규모가 비슷한 곳을 5~10곳 고릅니다.
 3. compare_regions(base='${region}', regions=[고른 곳], keywords=${keywords ? `'${keywords}'` : "주제에 맞는 검색어"})로 관련 세부사업 예산을 비교합니다.
 4. 금액이 잡힌 곳은 get_budget(region=그곳, keywords=검색어, group_by='세부사업')으로 실제 사업명을 확인해 취지가 맞는지 봅니다.

@@ -81,7 +81,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       const filter = toFilter(args);
       let committeeNote: string | undefined;
       if (args.committee) {
-        const cs = committeeScope(deps.councils, region, args.committee);
+        const cs = committeeScope(deps.councils, region, args.committee, deps.law.hasKey);
         if ("message" in cs) return text(cs.message, true);
         filter.departments = cs.departments;
         filter.fieldCodes = cs.fieldCodes;
