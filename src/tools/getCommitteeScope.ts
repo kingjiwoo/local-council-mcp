@@ -138,7 +138,7 @@ export function registerGetCommitteeScope(server: McpServer, deps: ServerDeps): 
         return text(
           [
             `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${council} 상임위 소관 조문.`,
-            `'${r.query}' 검색에서 위원회 조례·기본 조례·상임위원회 조례·회의규칙 중 소관 조문이 있는 것을 찾지 못했습니다${checked ? ` (읽어 본 것: ${checked})` : ""}.`,
+            `${r.query} 검색에서 위원회 조례·기본 조례·상임위원회 조례·회의규칙 중 소관 조문이 있는 것을 찾지 못했습니다${checked ? ` (읽어 본 것: ${checked})` : ""}.`,
             "조례 이름이 다르거나 검색에 잡히지 않는 것일 수 있으니 '소관 규정이 없다'고 단정하지 마세요.",
             FALLBACK,
           ].join("\n"),

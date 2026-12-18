@@ -14,8 +14,17 @@ import { fakeHub, fakeLaw, rawRow } from "./helpers.js";
 const fx = (f: string) => readFileSync(new URL(`./fixtures/law/${f}`, import.meta.url), "utf8");
 const NOW = new Date("2026-12-17T01:00:00Z");
 
-const SEARCH = { "도봉구의회": fx("search_dobong_uihoe.xml"), "도봉구 행정기구 설치 조례 시행규칙": fx("search_dobong_orgrule.xml") };
-const TEXTS = { "2160349": fx("ordin_2160349.json"), "2093357": fx("ordin_2093357.json") };
+// 2026-12-19 실제 응답(org=6110000). 링크의 인증키는 가림
+const SEARCH = {
+  "도봉구의회 위원회": fx("search_dobong_uihoe_wiwon.xml"),
+  "도봉구의회 기본 조례": fx("search_dobong_uihoe_basic.xml"),
+  "도봉구의회 회의규칙": fx("search_dobong_uihoe_rule.xml"),
+  "도봉구 행정기구 시행규칙": fx("search_dobong_orgrule.xml"),
+  "서울특별시의회 위원회": fx("search_seoul_uihoe_wiwon.xml"),
+  "서울특별시의회 기본 조례": fx("search_seoul_uihoe_basic.xml"),
+  "서울특별시의회 회의규칙": fx("search_seoul_uihoe_rule.xml"),
+};
+const TEXTS = { "2160349": fx("ordin_2160349.json"), "2093357": fx("ordin_2093357.json"), "2165313": fx("ordin_2165313.json") };
 
 function deps(opts: { oc?: string; search?: Record<string, string>; texts?: Record<string, string>; calls?: URL[]; rows?: Record<string, Row[]> } = {}): ServerDeps {
   const lofin = new LofinClient({ apiKey: "k", fetchImpl: fakeHub(opts.rows ?? {}), backoffMs: 0 });
@@ -57,11 +66,21 @@ describe("get_committee_scope", () => {
     const t = await call(deps({ oc: "x", calls }), { region: "도봉구", source: "ordinance", committee: "복지건설위원회" });
     expect(t).toContain("「서울특별시 도봉구의회 기본 조례」 제35조, 시행 2026-08-13");
     expect(t).toContain("일련번호 2160349");
-    expect(t).toContain("> 3. 복지건설위원회");
-    expect(t).toContain("> 가. 복지가족국 소관에 속하는 사항");
+    // 한 줄로 오는 조문을 항·호·목으로 나누고 개정 표기는 남긴다
+    expect(t).toContain("> ② 상임위원회의 소관은 다음과 같다. <개정 2023. 2. 23., 2024. 10. 31.>\n> 1. 운영위원회");
+    expect(t).toContain("> 3. 복지건설위원회\n>   가. 복지가족국 소관에 속하는 사항");
     expect(t).toContain("bureaus=");
-    // 기본 조례에서 찾았으므로 우선순위가 낮은 회의규칙은 읽지 않는다
-    expect(calls.some((u) => u.searchParams.get("MST") === "1900001")).toBe(false);
+    // 광역 기관코드로 범위를 좁혀 검색
+    expect(calls.filter((u) => u.pathname.endsWith("lawSearch.do")).every((u) => u.searchParams.get("org") === "6110000")).toBe(true);
+    // 기본 조례에서 찾았으므로 우선순위가 낮은 회의규칙(2080017)은 읽지 않는다
+    expect(calls.some((u) => u.searchParams.get("MST") === "2080017")).toBe(false);
+  });
+
+  it("서울특별시의회: 기본 조례 제33조 (전국 검색 1,000건+에 묻히지 않음)", async () => {
+    const t = await call(deps({ oc: "x" }), { region: "서울특별시", committee: "보건복지위원회" });
+    expect(t).toContain("「서울특별시의회 기본 조례」 제33조, 시행 2026-08-27");
+    expect(t).toContain("> 6. 보건복지위원회\n>   가. 복지실 소관에 속하는 사항\n>   나. 시민건강국 소관에 속하는 사항\n>   다. 여성가족실 소관에 속하는 사항");
+    expect(t).toContain(">   바. 삭제 <2022.8.8>\n>   사. 인재개발원");
   });
 
   it("국 이름으로 시행규칙의 국 조문(소속 과)과 지방재정365 부서 이름을 돌려준다", async () => {
@@ -71,8 +90,17 @@ describe("get_committee_scope", () => {
     expect(t).toContain("제25조(복지가족국)");
     expect(t).toContain("어르신장애인과장");
     expect(t).toContain("제43조(보건소)");
+    expect(t).toContain("보건지소장");
     expect(t).toContain("'없는국' 조문을 찾지 못했습니다");
     expect(t).toContain("지방재정365 2026년 예산의 부서 이름(1곳): 어르신장애인과");
+  });
+
+  it("인증 실패(키·서버 IP 미등록)는 원인을 밝혀 [UNCONFIRMED]", async () => {
+    const f = (async () => new Response(fx("auth_error.xml"))) as typeof fetch;
+    const d = { ...deps(), law: new LawClient({ oc: "x", fetchImpl: f, backoffMs: 0 }) };
+    const t = await call(d, { region: "도봉구", source: "ordinance" });
+    expect(t).toContain("[UNCONFIRMED]");
+    expect(t).toContain("IP");
   });
 
   it("조례를 못 찾으면 '없다'고 하지 않고 [UNCONFIRMED]", async () => {
@@ -83,7 +111,7 @@ describe("get_committee_scope", () => {
 
   it("다른 자치단체의 같은 이름 의회 조례는 고르지 않는다", async () => {
     // 강동구로 물었는데 검색 결과에는 도봉구 것만 있으면 못 찾음
-    const t = await call(deps({ oc: "x", search: { "강동구의회": fx("search_dobong_uihoe.xml") } }), { region: "강동구" });
+    const t = await call(deps({ oc: "x", search: { "강동구의회 기본 조례": fx("search_dobong_uihoe_basic.xml") } }), { region: "강동구" });
     expect(t).toContain("[UNCONFIRMED]");
   });
 });

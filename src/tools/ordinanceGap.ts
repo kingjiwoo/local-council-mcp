@@ -23,12 +23,19 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
       title: "조례 유무 비교",
       description: [
         "비교 대상 자치단체 중 같은 취지의 조례(이름 기준)가 있는 곳과 없는 곳을 나누고, 원하면 관련 예산 비중을 조례 유무별로 함께 보여 줍니다.",
-        "query는 조례 이름에 들어갈 말입니다(예: '청년 기본 조례', '1인가구', '고독사'). 국가법령정보센터 자치법규 이름 검색이라, 같은 취지라도 이름이 다르면 '찾지 못함'에 들어갑니다. '조례가 없다'고 단정하지 말고 '이름 검색에서 찾지 못함'으로 전하세요.",
+        "query는 조례 이름에 들어갈 말입니다(예: '청년 기본 조례', '1인가구', '고독사'). 띄어쓰기와 상관없이 낱말이 모두 들어간 이름을 찾습니다.",
+        "같은 취지라도 자치단체마다 이름이 달라(예: '고립ㆍ은둔청년 지원', '은둔형 외톨이 지원', '사회적 고립청년 지원') 한 검색어로는 많이 놓칩니다. alt_queries에 다른 이름을 2~4개 넣어 함께 찾으세요(짧은 핵심 낱말이 잘 걸림). 결과의 조례명을 보고 취지가 다른 것은 빼고 전하세요.",
+        "이름 검색이라 '찾지 못함'은 '조례가 없다'가 아닙니다. '이름 검색에서 찾지 못함'으로 전하세요.",
         "예산은 keywords·field·part·departments를 주면 compare_regions와 같은 방식으로 계산합니다. 조례 유무와 예산의 차이는 상관관계일 뿐 조례 때문이라고 말하지 마세요.",
         "비교 대상은 compare_regions와 같습니다(base+group 또는 regions).",
       ].join(" "),
       inputSchema: {
-        query: z.string().min(1).describe("조례 이름 검색어. 예: '청년 기본 조례', '고독사 예방'"),
+        query: z.string().min(1).describe("조례 이름 검색어. 예: '고립 은둔 청년', '고독사 예방'"),
+        alt_queries: z
+          .array(z.string().min(1))
+          .max(4)
+          .optional()
+          .describe("같은 취지 조례의 다른 이름 검색어(합쳐서 봄). 예: ['은둔형 외톨이', '고립 청년']"),
         kind: z.enum(["조례", "규칙"]).default("조례"),
         base: z.string().optional().describe("기준 자치단체. 예: '도봉구'"),
         regions: z.array(z.string()).max(30).optional(),
@@ -54,9 +61,11 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
         );
       }
 
-      const g = await ordinanceGap(deps.law, args.query, targets, args.kind);
+      const queries = [...new Set([args.query, ...(args.alt_queries ?? [])].map((q) => q.trim()).filter(Boolean))];
+      const qLabel = queries.map((q) => `'${q}'`).join(", ");
+      const g = await ordinanceGap(deps.law, queries, targets, args.kind);
       if (g.kind === "unavailable") {
-        return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: '${args.query}' 조례 유무. ${g.reason}.`);
+        return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${qLabel} 조례 유무. ${g.reason}.`);
       }
       const gap = g.value;
 
@@ -78,7 +87,7 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
         return d || a.name.localeCompare(b.name, "ko");
       });
 
-      const out: string[] = [`## '${args.query}' ${args.kind} 유무: ${basis}`, ""];
+      const out: string[] = [`## ${qLabel} ${args.kind} 유무: ${basis}`, ""];
       const head = ["자치단체", "조례", "시행일"];
       if (wantBudget) head.push("관련 예산 비중", "주민 1인당");
       out.push(
@@ -120,9 +129,11 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
 
       out.push(
         "",
-        `주의: 국가법령정보센터 자치법규 **이름** 검색('${args.query}', ${args.kind}, 현행)입니다. 같은 취지라도 이름이 다르거나 다른 조례의 일부 조항으로 들어 있으면 '찾지 못함'에 들어갑니다. 의회 운영 관련 자치법규는 뺐습니다.`,
+        `검색: ${gap.searches.map((s) => `'${s.query}' ${s.total}건`).join(", ")} (${args.kind}, 현행${gap.org ? ", 비교 대상 광역 안에서" : ", 전국"}).`,
+        `주의: 국가법령정보센터 자치법규 **이름** 검색입니다. 같은 취지라도 이름이 다르거나 다른 조례의 일부 조항으로 들어 있으면 '찾지 못함'에 들어갑니다. 반대로 낱말만 겹치고 취지가 다른 조례가 '있음'에 섞일 수 있으니 조례명을 확인하세요. 의회 운영 관련 자치법규는 뺐습니다.`,
       );
-      if (gap.fetched < gap.total) out.push(`주의: 검색 결과 ${gap.total}건 중 ${gap.fetched}건만 받았습니다. 검색어를 좁히면 정확해집니다.`);
+      for (const s of gap.searches.filter((x) => x.fetched < x.total))
+        out.push(`주의: '${s.query}' 검색 결과 ${s.total}건 중 ${s.fetched}건만 받았습니다. 검색어를 좁히면 정확해집니다.`);
       if (wantBudget) {
         out.push(`예산 범위: ${describeFilter(filter)}. 세부사업명·분야 기준이라 조례 사업과 정확히 같지 않습니다.`);
         if (caution) out.push(`주의: ${caution}`);
