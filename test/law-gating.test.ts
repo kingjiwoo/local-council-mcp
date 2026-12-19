@@ -46,11 +46,13 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.instructions).toContain("웹 검색보다 이 서버의 도구를 먼저");
     expect(s.instructions).not.toContain("국가법령정보센터");
     expect(s.prompts).not.toContain("ordinance_budget_check");
+    expect(s.prompts).not.toContain("upper_funding_request");
+    expect(s.tools).not.toContain("find_funding_basis");
   });
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
     const s = await snapshot("x");
-    expect(s.tools).toEqual(["compare_regions", "get_budget", "get_committee_scope", "get_execution", "get_ordinance_text", "ordinance_gap", "resolve_region", "search_ordinance"]);
+    expect(s.tools).toEqual(["compare_regions", "find_funding_basis", "get_budget", "get_committee_scope", "get_execution", "get_ordinance_text", "ordinance_gap", "resolve_region", "search_ordinance"]);
     expect(s.instructions).toContain("get_committee_scope");
     expect(s.body).toContain("1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=");
     expect(s.body).toContain("base='도봉구'");
@@ -60,6 +62,8 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.instructions).not.toContain("조례·규칙 검색은 korean-law");
     expect(s.rules).toContain("웹 검색으로 찾지 않습니다");
     expect(s.prompts).toContain("ordinance_budget_check");
+    expect(s.prompts).toContain("upper_funding_request");
+    expect(s.instructions).toContain("find_funding_basis");
     expect(s.check).toContain("1. search_ordinance(query=주제 핵심 낱말");
     expect(s.check).toContain("keywords=['고립', '은둔']");
     expect(s.check).toContain("get_ordinance_text(seq=찾은 일련번호)");

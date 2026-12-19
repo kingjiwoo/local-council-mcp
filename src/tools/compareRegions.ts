@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { applyFilter, describeFilter, inScope, sum } from "../finance/analyze.js";
+import { applyFilter, describeFilter, fundingMix, inScope, sum } from "../finance/analyze.js";
 import type { YearData } from "../finance/data.js";
 import { DATASETS } from "../lofin/datasets.js";
 import type { Region } from "../regions/types.js";
@@ -21,9 +21,21 @@ export interface RegionStat {
   prevTarget?: number;
   rate?: number;
   count: number;
+  /** 대상 사업의 시도비 합계와 재원 합계 */
+  prov: number;
+  fundTotal: number;
+  /** 재원 구성 한 줄 */
+  mix: string;
+  /** 시도비가 들어간 대상 사업(시도비 많은 순) */
+  provBiz: { name: string; dept: string; budget: number; prov: number; mix: string }[];
 }
 
-const SORT_KEYS = ["비중", "금액", "1인당", "증감률"] as const;
+const SORT_KEYS = ["비중", "금액", "1인당", "증감률", "시도비 비율"] as const;
+
+/** 재원 합계 중 시도비 비율 */
+export function provShare(s: Pick<RegionStat, "prov" | "fundTotal">): number {
+  return s.fundTotal > 0 ? s.prov / s.fundTotal : NaN;
+}
 
 export function registerCompareRegions(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -34,6 +46,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         "여러 자치단체의 같은 분야·부문·사업 예산을 나란히 비교합니다. 금액, 전체 예산 중 비중, 주민 1인당 금액, 전년 대비 증감률과 순위를 표로 돌려줍니다.",
         "비교 대상은 regions로 직접 주거나, base를 주고 group으로 고릅니다: 'peers'(인구가 비슷한 유사 자치단체, 기본), 'province_all'(같은 광역의 모든 기초, 예: 서울 25개 구).",
         "주제(청년, 돌봄, 주차 등)는 keywords로 세부사업명을 검색합니다. 사업명 기준이라 이름이 다른 사업은 빠지거나 섞일 수 있으니 결과에 그 한계를 밝히세요.",
+        "기초자치단체끼리 비교하면 시도비 금액·비율과, 같은 주제 사업에 시도비를 받은 곳의 사업 목록(선례)도 보여 줍니다. 구 예산이 막힌 사업을 시·도비로 요청할 근거를 찾을 때 keywords와 함께 씁니다.",
         "광역과 기초를 섞어 비교하지 마세요. 순위는 사실로만 전하고 우열을 평가하지 마세요.",
         DATA_LIMITS,
       ].join(" "),
@@ -65,8 +78,20 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
       // 3) 표
       const ok = stats.filter((s) => s.status === "ok");
       const failed = stats.filter((s) => s.status !== "ok");
-      const key = (s: RegionStat): number =>
-        args.sort_by === "금액" ? s.target : args.sort_by === "1인당" ? s.perCapita : args.sort_by === "증감률" ? (s.rate ?? -Infinity) : s.share;
+      const key = (s: RegionStat): number => {
+        const v =
+          args.sort_by === "금액"
+            ? s.target
+            : args.sort_by === "1인당"
+              ? s.perCapita
+              : args.sort_by === "증감률"
+                ? s.rate
+                : args.sort_by === "시도비 비율"
+                  ? provShare(s)
+                  : s.share;
+        return v === undefined || Number.isNaN(v) ? -Infinity : v;
+      };
+      const locals = ok.length > 0 && ok.every((s) => s.region.level === "기초");
       ok.sort((a, b) => key(b) - key(a));
 
       const out: string[] = [];
@@ -80,7 +105,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         out.push(
           "",
           table(
-            ["순위", "자치단체", "대상 예산", "전체 예산", "비중", "주민 1인당", "전년 대비", "사업 수"],
+            ["순위", "자치단체", "대상 예산", "전체 예산", "비중", "주민 1인당", "전년 대비", ...(locals ? ["시도비", "재원"] : []), "사업 수"],
             ok.map((s, i) => {
               const name = base && s.region.lafCd === base.lafCd ? `**${s.region.name}**` : s.region.name;
               return [
@@ -91,6 +116,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
                 formatPct(s.share),
                 `${Math.round(s.perCapita).toLocaleString("ko-KR")}원`,
                 s.rate === undefined ? "-" : formatRate(s.rate),
+                ...(locals ? [formatEok(s.prov), s.mix] : []),
                 String(s.count),
               ];
             }),
@@ -103,6 +129,34 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         if (b >= 0) summary.push(`${josa(base!.name, "은", "는")} ${args.sort_by} 기준 ${ok.length}곳 중 ${b + 1}위입니다.`);
         out.push("", summary.join(" "));
       }
+      if (locals) {
+        const withProv = ok.filter((s) => s.provBiz.length);
+        const biz = withProv
+          .flatMap((s) => s.provBiz.map((b) => ({ ...b, region: s.region })))
+          .sort((a, b) => b.prov - a.prov);
+        out.push("", "### 시도비를 받은 대상 사업 (선례)", "");
+        if (!biz.length) {
+          out.push("비교 대상 중 조건에 맞는 사업에 시도비가 들어간 곳이 없습니다(사업명 기준 검색이라 이름이 다른 사업은 빠졌을 수 있음).");
+        } else {
+          out.push(
+            `비교 대상 ${ok.length}곳 중 ${withProv.length}곳이 조건에 맞는 사업에 시도비를 받았습니다.`,
+            "",
+            table(
+              ["자치단체", "세부사업", "부서", "예산", "시도비", "재원"],
+              biz.slice(0, 20).map((b) => [b.region.name, b.name, b.dept, formatEok(b.budget), formatEok(b.prov), b.mix]),
+            ),
+          );
+          if (biz.length > 20) out.push("", `${biz.length}건 중 시도비 많은 20건만 보였습니다.`);
+          if (base && !withProv.some((s) => s.region.lafCd === base.lafCd)) {
+            out.push("", `${josa(base.name, "은", "는")} 조건에 맞는 사업에 시도비가 들어간 것이 없습니다.`);
+          }
+          out.push(
+            "",
+            "같은 이름의 사업이라도 시도비는 광역의 보조사업(공모, 시범, 전체 자치구 대상 등)에 따라 들어가므로, 어떤 광역 사업·조례로 받았는지는 광역 예산(get_budget(region=광역, keywords=…))과 광역 조례로 확인하세요.",
+          );
+        }
+      }
+
       if (failed.length) {
         out.push(
           "",
@@ -125,10 +179,11 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
 }
 
 export function statOf(region: Region, cur: YearData, prev: YearData, filter: ReturnType<typeof toFilter>): RegionStat {
-  const base = { region, target: 0, total: 0, share: NaN, perCapita: NaN, count: 0 };
+  const base = { region, target: 0, total: 0, share: NaN, perCapita: NaN, count: 0, prov: 0, fundTotal: 0, mix: "-", provBiz: [] };
   if (cur.kind !== "ok") return { ...base, status: cur.kind, reason: cur.reason };
   const rows = applyFilter(cur.rows, filter);
-  const target = sum(rows).budget;
+  const t = sum(rows);
+  const target = t.budget;
   const total = sum(cur.rows.filter((r) => inScope(r.acctType, filter.scope))).budget;
   const prevTarget = prev.kind === "ok" ? sum(applyFilter(prev.rows, filter)).budget : undefined;
   return {
@@ -142,6 +197,13 @@ export function statOf(region: Region, cur: YearData, prev: YearData, filter: Re
     prevTarget,
     rate: prevTarget === undefined ? undefined : prevTarget === 0 ? (target === 0 ? 0 : Infinity) : target / prevTarget - 1,
     count: rows.length,
+    prov: t.prov,
+    fundTotal: t.natl + t.prov + t.local + t.etc,
+    mix: fundingMix(t, region.level),
+    provBiz: rows
+      .filter((r) => r.prov > 0)
+      .sort((a, b) => b.prov - a.prov)
+      .map((r) => ({ name: r.bizName, dept: r.deptName, budget: r.budget, prov: r.prov, mix: fundingMix(r, region.level) })),
   };
 }
 
