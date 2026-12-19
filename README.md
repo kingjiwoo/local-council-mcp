@@ -229,6 +229,10 @@ claude mcp add local-council -- npx tsx /절대경로/local-council-mcp/src/stdi
 - **AI에게**: 결과 맨 앞에 라벨을 붙입니다. `[UNCONFIRMED]` 확인하지 못함, `[NO_DATA]` 해당 데이터 없음, `[NO_MATCH]` 찾지 못함, `[NEEDS_INPUT]` 되물음. '없다'고 말해도 되는 것은 `[NO_DATA]`뿐입니다.
 - **기계가 읽도록**: `_meta["local-council-mcp/outcome"] = { category, source, code }`를 넣습니다. `data`가 아니면 `isError`를 붙입니다.
 - **공용 키 하루 상한**: `PUBLIC_DAILY_LIMIT_LOFIN`, `PUBLIC_DAILY_LIMIT_LAW`에 자료원 호출 횟수를 넣으면 한국 시간 하루 단위로 세고, 넘으면 `quota`로 막습니다. 캐시에서 꺼낸 것은 세지 않습니다. 없으면 세지 않습니다. `CACHE_URL`이 있으면 서버 전체에서, 없으면 서버(인스턴스)마다 따로 셉니다.
+- **동시 사용자 대비**(src/runtime.ts):
+  - 시간 예산: 도구 호출마다 `TOOL_DEADLINE_MS`(기본 45초, Vercel 함수 제한 60초보다 짧게) 안에서만 자료원을 기다리고 재시도합니다. 시간이 다 되면 받은 만큼 보여주고 나머지는 `DEADLINE`(분류 `upstream`)으로 "확인하지 못함"을 돌려줍니다. 함수가 중간에 끊겨 안내 없이 오류가 나지 않게 합니다.
+  - 전체 동시 호출 상한: 한 서버(인스턴스) 안에서 자료원별 동시 요청을 `UPSTREAM_CONCURRENCY`(기본 16)개로 묶습니다. 자리를 기다리는 시간도 시간 예산에 들어갑니다.
+  - 같은 요청 묶기: 같은 키·같은 조건의 요청이 동시에 오면 한 번만 부르고 결과를 같이 씁니다.
 - **개발자에게**: `fix`는 `console.warn`, `upstream`·`quota`는 `console.info`로 JSON 한 줄을 남깁니다. 남기는 값은 분류, 자료원, 코드, 데이터셋·API 경로·도구 이름, 상태 코드입니다. 검색어나 자치단체 이름 같은 질문 내용은 남기지 않습니다. `OUTCOME_LOG=off`로 끕니다.
 
 ```sh

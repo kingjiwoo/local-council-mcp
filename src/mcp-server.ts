@@ -1,3 +1,4 @@
+import { toolDeadlineMs, withBudget } from "./runtime.js";
 import { limitFromEnv, publicQuota } from "./keys.js";
 import { type Cache, cacheFromEnv } from "./cache/store.js";
 import { LawClient } from "./law/client.js";
@@ -115,7 +116,8 @@ function logToolExceptions(server: McpServer): void {
   (server as { registerTool: unknown }).registerTool = (name: string, cfg: unknown, cb: (...a: unknown[]) => unknown) =>
     register(name, cfg, async (...a: unknown[]) => {
       try {
-        return await cb(...a);
+        // 도구 호출마다 시간 예산(기본 45초). 자료원 호출은 남은 시간 안에서만 기다린다(src/runtime.ts)
+        return await withBudget(toolDeadlineMs(), async () => cb(...a));
       } catch (e) {
         reportException(name, e);
         throw e;
