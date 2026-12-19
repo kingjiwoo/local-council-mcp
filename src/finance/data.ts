@@ -99,7 +99,7 @@ export interface FinanceDataOptions {
 }
 
 export class FinanceData {
-  private readonly cache = new Map<string, CacheEntry>();
+  private cache = new Map<string, CacheEntry>();
   private readonly now: () => Date;
   private readonly pastTtl: number;
   private readonly currentTtl: number;
@@ -111,6 +111,13 @@ export class FinanceData {
     this.now = opts.now ?? (() => new Date());
     this.pastTtl = opts.pastTtlMs ?? 24 * 3600_000;
     this.currentTtl = opts.currentTtlMs ?? 3600_000;
+  }
+
+  /** 같은 캐시를 쓰되 다른 지방재정365 클라이언트(본인 키)로 부르는 복사본 */
+  withClient(client: LofinClient): FinanceData {
+    const copy = new FinanceData(client, { now: this.now, pastTtlMs: this.pastTtl, currentTtlMs: this.currentTtl });
+    copy.cache = this.cache;
+    return copy;
   }
 
   /** 오늘(한국 시간) YYYYMMDD */

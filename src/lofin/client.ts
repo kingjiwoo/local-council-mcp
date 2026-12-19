@@ -36,6 +36,10 @@ export interface LofinClientOptions {
   /** 페이지 응답을 공유 저장소에 둔다(인증키는 저장 이름에 넣지 않음). 메모리 단계는 FinanceData가 맡는다 */
   cache?: Cache;
   now?: () => Date;
+  /** 키 주인. member(의원이 넣은 본인 키)면 키 오류·한도를 '키를 확인하세요'로 안내한다 */
+  keyOwner?: "server" | "member";
+  /** 공용 키 하루 상한 확인. 자료원 호출 직전에 부르고 false면 부르지 않는다 */
+  quota?: () => Promise<boolean>;
 }
 
 /** 지난 회계연도는 하루, 올해·연도 없는 요청은 1시간 */
@@ -55,8 +59,12 @@ export class LofinClient {
   private readonly backoffMs: number;
   private readonly cache: Cache | undefined;
   private readonly now: () => Date;
+  private readonly keyOwner: "server" | "member";
+  private readonly quota: (() => Promise<boolean>) | undefined;
+  private readonly opts: LofinClientOptions;
 
   constructor(opts: LofinClientOptions = {}) {
+    this.opts = opts;
     this.apiKey = opts.apiKey || undefined;
     this.baseUrl = opts.baseUrl ?? LOFIN_HUB;
     this.timeoutMs = opts.timeoutMs ?? 40_000;
@@ -65,6 +73,14 @@ export class LofinClient {
     this.backoffMs = opts.backoffMs ?? 3_000;
     this.cache = opts.cache;
     this.now = opts.now ?? (() => new Date());
+    this.keyOwner = opts.keyOwner ?? "server";
+    this.quota = opts.quota;
+  }
+
+  /** 같은 설정·캐시로 의원 본인 키를 쓰는 복사본(공용 키 상한은 세지 않음) */
+  withMemberKey(apiKey: string): LofinClient {
+    const { quota: _q, ...rest } = this.opts;
+    return new LofinClient({ ...rest, apiKey, keyOwner: "member" });
   }
 
   get hasKey(): boolean {
@@ -140,7 +156,10 @@ export class LofinClient {
       const hit = await shared.get<FetchOutcome>(key, { memory: false });
       if (hit) return { outcome: hit };
     }
-    const result = await this.fetchPageRemote(dataset, params, page, pageSize);
+    if (this.keyOwner === "server" && this.quota && !(await this.quota())) {
+      return { outcome: unavailable("lofin", "QUOTA", "지방재정365 공용 키가 오늘 이 서버의 사용 한도에 닿았습니다") };
+    }
+    const result = keyed(await this.fetchPageRemote(dataset, params, page, pageSize), this.keyOwner);
     // 인증키 없이 받은 표본(5건)은 저장하지 않는다. 확인하지 못한 결과도 저장하지 않는다
     if (shared && key && this.hasKey && result.outcome.kind !== "unavailable") {
       const fyr = Number(params.fyr);
@@ -192,6 +211,21 @@ export class LofinClient {
       outcome: unavailable("lofin", lastCode, `지방재정365 응답을 받지 못했습니다 (${lastError}).`, lastStatus),
     };
   }
+}
+
+/** 키 오류·이용 한도를 키 주인에 맞게 바꾼다 */
+function keyed(r: PageResult, owner: "server" | "member"): PageResult {
+  const o = r.outcome;
+  if (o.kind !== "unavailable") return r;
+  if (o.code === "ERROR-337") {
+    return owner === "member"
+      ? { outcome: unavailable("lofin", "MEMBER_KEY", "넣어 주신 지방재정365 인증키가 이용 한도에 닿았습니다(ERROR-337). 내일 다시 쓰거나 다른 키를 넣으세요") }
+      : { outcome: unavailable("lofin", "QUOTA", "지방재정365 공용 키가 이용 한도에 닿았습니다(ERROR-337)") };
+  }
+  if (o.code === "ERROR-290" && owner === "member") {
+    return { outcome: unavailable("lofin", "MEMBER_KEY", "넣어 주신 지방재정365 인증키를 지방재정365가 거부했습니다(ERROR-290). 키를 다시 확인하세요") };
+  }
+  return r;
 }
 
 /** 허브 응답 JSON을 해석한다. 형식이 다르면 unavailable. */

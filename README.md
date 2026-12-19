@@ -29,6 +29,24 @@
 
 조례 검색·원문·상임위 소관 조문은 이 서버로 봅니다. 법률·시행령·판례까지 보려면 법제처 공식 MCP(`https://www.law.go.kr/lawmcp`)나 korean-law 커넥터를 같이 추가하세요.
 
+### 공용 키가 막히면: 본인 키로 쓰기
+
+주소만 연결하면 누구나 서버의 공용 인증키로 씁니다(로그인·토큰 없음). 공용 키가 그날 한도에 닿으면 답에 "본인 인증키를 넣으면 계속 쓸 수 있다"는 안내가 나옵니다. 그때 본인 키를 넣으면 그 사람의 요청만 본인 키로 부릅니다.
+
+| 키 | 발급 | 연결 헤더 | 헤더를 못 넣는 앱(주소 끝에) |
+|---|---|---|---|
+| 지방재정365 | lofin365.go.kr 회원가입 → Open API 인증키 신청 | `X-Lofin365-Key` | `?lofin_key=키` |
+| 국가법령정보 OC | open.law.go.kr → OPEN API 활용 신청 | `X-Law-OC` | `?law_oc=OC` (둘 다면 `&`로 이음) |
+
+```sh
+claude mcp add --transport http local-council https://local-council-mcp.vercel.app/mcp --header "X-Lofin365-Key: 본인키"
+```
+
+- 헤더가 안전합니다. 주소 끝에 붙이면 그 주소를 아는 사람은 키도 알게 되고, 호스팅의 요청 기록에 주소가 남을 수 있습니다. 그런 주소는 남에게 보여주지 마세요.
+- 키를 대화창에 적지 마세요. 도구는 키를 입력으로 받지 않습니다.
+- 서버는 본인 키를 저장하거나 로그에 남기지 않고 그 요청에만 씁니다. 받은 자료는 공용 캐시를 같이 씁니다(공공 자료라 키와 상관없음).
+- 넣은 키가 거부되거나 본인 키 한도에 닿으면 `[UNCONFIRMED]`와 함께 "키를 확인하세요"로 안내합니다.
+
 답에 웹 검색 결과가 섞이면 질문에 "지방의회 MCP로"를 붙여 보세요. 도구를 제대로 고르는지 보는 질문 세트: [docs/eval/tool-selection.md](docs/eval/tool-selection.md)
 
 ## 범위
@@ -202,14 +220,16 @@ claude mcp add local-council -- npx tsx /절대경로/local-council-mcp/src/stdi
 
 | 분류 | 뜻 | 예 | 대응 |
 |---|---|---|---|
-| `fix` | 서버 쪽에서 고칠 것(다시 불러도 같음) | 인증키 오류·미설정(NO_KEY, AUTH, ERROR-290), 필수 값 누락(ERROR-300), 응답 형식 변경(MALFORMED, FORMAT), 이용 한도(ERROR-337), 처리하지 못한 예외(EXCEPTION) | 로그를 보고 바로 고친다 |
+| `fix` | 서버 쪽에서 고칠 것(다시 불러도 같음) | 인증키 오류·미설정(NO_KEY, AUTH, ERROR-290), 필수 값 누락(ERROR-300), 응답 형식 변경(MALFORMED, FORMAT), 처리하지 못한 예외(EXCEPTION) | 로그를 보고 바로 고친다 |
 | `upstream` | 자료원 일시 문제 | 시간 초과·연결 실패(NETWORK), HTTP 5xx, 점검 안내(HTML) | 한두 번은 무시하고, 많이 쌓이면 자료원에 문의한다 |
 | `data` | 자료의 한계(정상) | 해당 자료 없음, 검색 0건, 결과가 많아 일부만 받음 | 고칠 것이 아니다 |
-| `input` | 질문이 모호함 | 자치단체 이름이 여러 곳 | 사용자가 되묻는다 |
+| `input` | 질문이 모호함, 본인 키 문제 | 자치단체 이름이 여러 곳, 넣은 본인 키 거부·한도(MEMBER_KEY) | 사용자가 되묻는다 |
+| `quota` | 공용 키 한도 | 지방재정365 이용 한도(ERROR-337), 서버 하루 상한(QUOTA) | 답에 본인 키 넣는 법을 안내한다. 자주 나오면 상한이나 키를 늘린다 |
 
 - **AI에게**: 결과 맨 앞에 라벨을 붙입니다. `[UNCONFIRMED]` 확인하지 못함, `[NO_DATA]` 해당 데이터 없음, `[NO_MATCH]` 찾지 못함, `[NEEDS_INPUT]` 되물음. '없다'고 말해도 되는 것은 `[NO_DATA]`뿐입니다.
 - **기계가 읽도록**: `_meta["local-council-mcp/outcome"] = { category, source, code }`를 넣습니다. `data`가 아니면 `isError`를 붙입니다.
-- **개발자에게**: `fix`는 `console.warn`, `upstream`은 `console.info`로 JSON 한 줄을 남깁니다. 남기는 값은 분류, 자료원, 코드, 데이터셋·API 경로·도구 이름, 상태 코드입니다. 검색어나 자치단체 이름 같은 질문 내용은 남기지 않습니다. `OUTCOME_LOG=off`로 끕니다.
+- **공용 키 하루 상한**: `PUBLIC_DAILY_LIMIT_LOFIN`, `PUBLIC_DAILY_LIMIT_LAW`에 자료원 호출 횟수를 넣으면 한국 시간 하루 단위로 세고, 넘으면 `quota`로 막습니다. 캐시에서 꺼낸 것은 세지 않습니다. 없으면 세지 않습니다. `CACHE_URL`이 있으면 서버 전체에서, 없으면 서버(인스턴스)마다 따로 셉니다.
+- **개발자에게**: `fix`는 `console.warn`, `upstream`·`quota`는 `console.info`로 JSON 한 줄을 남깁니다. 남기는 값은 분류, 자료원, 코드, 데이터셋·API 경로·도구 이름, 상태 코드입니다. 검색어나 자치단체 이름 같은 질문 내용은 남기지 않습니다. `OUTCOME_LOG=off`로 끕니다.
 
 ```sh
 npx vercel logs local-council-mcp.vercel.app | grep '"category":"fix"'

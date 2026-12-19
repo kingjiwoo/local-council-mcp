@@ -1,3 +1,4 @@
+import { OWN_KEY_GUIDE } from "../keys.js";
 import type { RegionIndex } from "../regions/index.js";
 import type { Region } from "../regions/types.js";
 import { type Category, categorize, OUTCOME_META_KEY, type OutcomeMeta, type Unavailable } from "../outcome.js";
@@ -23,6 +24,7 @@ const HINT: Record<Category, string> = {
   fix: "이 서버의 설정이나 코드 문제로 보여 다시 조회해도 같을 가능성이 큽니다. 확인하지 못했다고 전하세요(서버 운영자 확인 필요).",
   data: "",
   input: "",
+  quota: OWN_KEY_GUIDE,
 };
 
 export function withMeta(r: ToolResult, meta: OutcomeMeta): ToolResult {

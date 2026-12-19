@@ -2,11 +2,12 @@ import "dotenv/config";
 import { createServer as createHttpServer } from "node:http";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { config } from "./config.js";
+import { readOwnKeys, withOwnKeys } from "./keys.js";
 import { createServer, defaultDeps } from "./mcp-server.js";
 
 /**
  * 원격 MCP(Streamable HTTP, 상태 없음). 의원은 이 주소를 Claude 커넥터로 붙인다.
- * 인증키는 서버 환경변수로만 갖고 있고 사용자에게 받지 않는다.
+ * 공용 인증키는 서버 환경변수로 갖고 있다. 의원이 본인 키를 헤더·주소 값으로 넣으면 그 요청만 본인 키로 부른다(src/keys.ts).
  */
 const deps = defaultDeps();
 if (!deps.lofin.hasKey) console.error("[경고] LOFIN365_API_KEY가 없어 지방재정365 표본 5건만 받을 수 있습니다.");
@@ -39,7 +40,8 @@ const httpServer = createHttpServer(async (req, res) => {
     return;
   }
 
-  const server = createServer(deps);
+  const headers = { get: (n: string) => { const v = req.headers[n]; return Array.isArray(v) ? (v[0] ?? null) : (v ?? null); } };
+  const server = createServer(withOwnKeys(deps, readOwnKeys(headers, url)));
   const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
   res.on("close", () => {
     void transport.close();
