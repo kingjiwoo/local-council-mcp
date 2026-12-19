@@ -16,6 +16,9 @@ import { isOrgOf, lawOrgCode } from "../law/orgs.js";
 import type { ServerDeps } from "../mcp-server.js";
 import { failed, needInput, notice, pickRegion, text, unconfirmed } from "./common.js";
 import { DATASETS } from "../lofin/datasets.js";
+import { matchRates, parseRateTable, rateAnnexes } from "../law/subsidy.js";
+import type { OrdinItem } from "../law/client.js";
+import type { Region } from "../regions/types.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 /** 재정지원 조항을 가리는 낱말 */
@@ -62,6 +65,50 @@ export function timingNote(today: string): string {
     : `${year + 1}년 광역 본예산은 ${year}-12-16(회계연도 시작 15일 전)까지 의결합니다. 그 전이면 광역의회 예산 심사에서, 지나면 추가경정예산이나 다음 해 본예산에서 다룹니다.`;
 }
 
+const MAX_RATE_ROWS = 10;
+
+/** 보조금 조례 시행규칙의 보조율 별표에서 관련 사업 행을 인용한다 */
+async function ruleRates(deps: ServerDeps, province: Region, ordinance: OrdinItem, keywords: string[]): Promise<string[]> {
+  const head = `**「${ordinance.name} 시행규칙」 사업별 보조율**`;
+  const found = await deps.law.searchOrdinance({ query: `${ordinance.name} 시행규칙`, knd: "30002", org: lawOrgCode(province) });
+  if (found.kind === "unavailable") return ["", head, unconfirmed("시행규칙 검색", found)];
+  const rule = found.kind === "ok" ? found.value.items.find((it) => isOrgOf(province, it.org) && /시행규칙/.test(it.name)) : undefined;
+  if (!rule) {
+    return ["", head, `찾지 못함 [NO_MATCH]: 「${ordinance.name} 시행규칙」을 이름 검색에서 찾지 못했습니다. search_ordinance(regions=['${province.name}'], query='보조금', kind='규칙')로 확인하세요.`];
+  }
+  const t = await deps.law.getOrdinance(rule.seq);
+  const out = ["", `**「${rule.name}」** (시행 ${formatYmd8(rule.effective)}, 일련번호 ${rule.seq})`];
+  if (t.kind === "unavailable") return [...out, unconfirmed("본문", t)];
+  if (t.kind !== "ok") return out;
+  const annexes = rateAnnexes(t.value.annexes);
+  if (!annexes.length) {
+    const files = (t.value.annexes ?? []).filter((a) => /보조율/.test(a.title));
+    return [
+      ...out,
+      files.length
+        ? `보조율 별표가 파일로만 제공됩니다: ${files.map((a) => `${a.label} ${a.title}${a.file ? ` (${a.file})` : ""}`).join("; ")}. 파일에서 해당 사업을 확인하세요.`
+        : "사업별 보조율 별표를 찾지 못했습니다. get_ordinance_text로 조문과 별표 목록을 확인하세요.",
+    ];
+  }
+  for (const a of annexes) {
+    const rows = parseRateTable(a.content!);
+    out.push("", `${a.label} ${a.title}: 보조 대상 사업 ${rows.length}개`);
+    if (!rows.length) {
+      out.push(`표를 읽지 못했습니다. 원문 파일에서 확인하세요${a.file ? `: ${a.file}` : ""}.`);
+      continue;
+    }
+    const { hits, catchAll } = matchRates(rows, keywords);
+    const shown = [...hits.slice(0, MAX_RATE_ROWS), ...catchAll];
+    if (hits.length) out.push(`사업명에 '${keywords.join("', '")}'가 든 사업 ${hits.length}개${hits.length > MAX_RATE_ROWS ? `(앞 ${MAX_RATE_ROWS}개만 보임)` : ""}:`);
+    else
+      out.push(
+        `사업명에 '${keywords.join("', '")}'가 든 보조 대상 사업이 없습니다(사업명 기준). 이름이 다른 비슷한 사업이 있을 수 있으니 별표 전체를 확인하세요. 목록에 없다면 대상 사업 추가(규칙 개정)를 요청하거나, 아래 포괄 항목에 따라 광역 예산에 사업명과 보조율을 넣어 달라고 요청하는 방법을 검토할 수 있습니다.`,
+      );
+    if (shown.length) out.push("", table(["번호", "사업", "보조율", "비고"], shown.map((r) => [String(r.no), r.name, r.rate, r.note])));
+  }
+  return out;
+}
+
 export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
     "find_funding_basis",
@@ -69,7 +116,7 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
       title: "시·도비 요청 근거 찾기",
       description: [
         "구·시·군 예산으로 추진하기 어려운 사업(의회 삭감, 단체장 부동의 등)을 시·도 보조금으로 요청할 근거를 모읍니다.",
-        "광역의 같은 취지 조례에서 재정지원 조항(기초자치단체가 대상인지 표시), 광역 지방보조금 조례의 기준보조율·자치구 부담 조항, 광역 예산의 관련 사업, 우리 구 사업의 재원 구성, 상위 법률 조항, 요청 시기를 보여 줍니다.",
+        "광역의 같은 취지 조례에서 재정지원 조항(기초자치단체가 대상인지 표시), 광역 지방보조금 조례의 기준보조율·자치구 부담 조항과 시행규칙 별표의 사업별 보조율, 광역 예산의 관련 사업, 우리 구 사업의 재원 구성, 상위 법률 조항, 요청 시기를 보여 줍니다.",
         "다른 구가 같은 사업에 시·도비를 받은 선례는 compare_regions(base=우리 구, group='province_all', keywords=…, sort_by='시도비 비율')로 함께 보세요.",
         "무엇을 근거로 요청할지는 의원이 판단합니다. 찾지 못한 근거를 '없다'고 단정하지 마세요.",
       ].join(" "),
@@ -176,8 +223,8 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
             const arts = subsidyArticles(t.value);
             if (!arts.length) out.push("기준보조율·부담 조항을 찾지 못했습니다. get_ordinance_text로 전문을 확인하세요.");
             for (const a of arts) out.push("", `${articleNo(a)}(${a.title})`, quote(a.text));
-            out.push("", "사업별 보조율은 보통 시행규칙에 있습니다. search_ordinance(regions=[광역], query='보조금', kind='규칙')로 확인하세요.");
           }
+          out.push(...(await ruleRates(deps, province, pick, args.keywords)));
         }
       }
 

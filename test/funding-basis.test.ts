@@ -16,8 +16,19 @@ const fx = (f: string) => readFileSync(new URL(`./fixtures/law/${f}`, import.met
 const NOW = new Date("2026-12-19T01:00:00Z");
 
 // 2026-12-19 실제 응답(org=6110000, knd=30001). 인증키는 가림
-const SEARCH = { 고립: fx("search_seoul_goryp.xml"), 보조금: fx("search_seoul_bojogeum.xml") };
-const TEXTS = { "2001369": fx("ordin_2001369.json"), "2054509": fx("ordin_2054509.json"), "2070423": fx("ordin_2070423.json") };
+const SEARCH = {
+  고립: fx("search_seoul_goryp.xml"),
+  보조금: fx("search_seoul_bojogeum.xml"),
+  // knd=30002(규칙)
+  "서울특별시 지방보조금 관리 조례 시행규칙": fx("search_seoul_bojogeum_rule.xml"),
+};
+const TEXTS = {
+  "2001369": fx("ordin_2001369.json"),
+  "2054509": fx("ordin_2054509.json"),
+  "2070423": fx("ordin_2070423.json"),
+  // 시행규칙: 조문 앞 4개, 별표 1·2만 남김
+  "2130717": fx("ordin_2130717.json"),
+};
 
 function deps(): ServerDeps {
   const lofin = new LofinClient({
@@ -66,10 +77,22 @@ describe("find_funding_basis", () => {
     expect(text).toContain("사회복지 : 30퍼센트부터 100퍼센트까지");
     expect(text).toContain("제6조(자치구의 부담의무)");
     expect(text).not.toContain("제10조(지방보조금의 교부 신청)");
+    // 시행규칙 별표 1: 고립 사업은 없고 포괄 항목(91)을 인용
+    expect(text).toContain("「서울특별시 지방보조금 관리 조례 시행규칙」");
+    expect(text).toContain("보조 대상 사업 91개");
+    expect(text).toContain("'고립'가 든 보조 대상 사업이 없습니다");
+    expect(text).toMatch(/\| 91 \| 그 밖에 서울특별시와 자치구 상호간에 이해관계가 있고 보조금의 교부가 필요한 사업 \|/);
+    expect(text).not.toContain("kind='규칙')로 확인하세요");
     // 광역 예산과 시기
     expect(text).toMatch(/\| 지역단위 고립가구 전담기구 운영 \| 복지실 고독대응과 \| 7\.0억원 \|/);
     expect(text).toContain("지방재정법 제23조②");
     expect(text).toContain("2027년 광역 추가경정예산이나 2028년 본예산");
+  });
+
+  it("시행규칙 별표에서 낱말이 든 사업의 보조율을 인용한다", async () => {
+    const { text } = await call({ region: "도봉", keywords: ["노인맞춤돌봄"], ordinance_queries: ["고립"] });
+    expect(text).toContain("사업명에 '노인맞춤돌봄'가 든 사업 1개");
+    expect(text).toMatch(/\| 33 \| 노인맞춤돌봄서비스 \| 지방비의 50% \|/);
   });
 
   it("광역을 주면 되묻는다", async () => {
