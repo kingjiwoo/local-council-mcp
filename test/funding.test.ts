@@ -87,3 +87,28 @@ describe("get_budget 기금 안내", () => {
     expect(all).not.toContain("밖에 조건에 맞는");
   });
 });
+
+describe("compare_regions 시도비 선례", () => {
+  const data: Record<string, Row[]> = {};
+  for (const r of RegionIndex.fromFile(config.regionsPath).localsOf("1100000")) {
+    const prov = r.lafCd === "1121000" ? 3e7 : 0; // 노원구만 시도비
+    data[`${r.lafCd}:2025:20251231`] = [
+      rawRow({ laf_cd: r.lafCd, dbiz_nm: "고립가구 지원", cpl_amt: 4e7, capep: prov, sggep: 4e7 - prov }),
+    ];
+    data[`${r.lafCd}:2024:20241231`] = [];
+  }
+
+  it("시도비 열·비율 정렬과 시도비를 받은 사업 목록을 보여 준다", async () => {
+    const t = await call(deps(data), "compare_regions", { base: "도봉구", group: "province_all", keywords: ["고립"], year: 2025, sort_by: "시도비 비율" });
+    expect(t).toMatch(/\| 1 \| 서울특별시 노원구 \|.*\| 0\.3억원 \| 시도 75%·자체 25% \|/);
+    expect(t).toContain("### 시도비를 받은 대상 사업 (선례)");
+    expect(t).toContain("25곳 중 1곳이 조건에 맞는 사업에 시도비를 받았습니다");
+    expect(t).toMatch(/\| 서울특별시 노원구 \| 고립가구 지원 \|/);
+    expect(t).toContain("서울특별시 도봉구는 조건에 맞는 사업에 시도비가 들어간 것이 없습니다");
+  });
+
+  it("광역끼리 비교하면 시도비 열을 내지 않는다", async () => {
+    const t = await call(deps({}), "compare_regions", { regions: ["서울특별시", "부산광역시"], keywords: ["고립"], year: 2025 });
+    expect(t).not.toContain("선례");
+  });
+});
