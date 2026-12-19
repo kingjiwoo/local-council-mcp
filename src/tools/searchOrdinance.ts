@@ -95,6 +95,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
           ),
         );
         out.push("", `${found.length}건${found.length > shown.length ? ` 중 ${shown.length}건만 보임(limit을 늘리거나 regions로 좁히세요)` : ""}.`);
+        out.push("조문 원문과 담당부서는 get_ordinance_text(seq=일련번호)로 봅니다.");
       }
       out.push(
         "",
