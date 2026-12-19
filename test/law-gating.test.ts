@@ -38,6 +38,8 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.desc).toBe("같은 취지의 조례를 시행 중인 다른 자치단체의 관련 예산 규모를 모아 비용추계 참고표를 만듭니다. korean-law MCP와 함께 씁니다.");
     expect(s.body).toContain("1. korean-law MCP로 같은 취지의 다른 자치단체 조례를 찾습니다");
     expect(s.body).not.toMatch(/get_committee_scope|ordinance_gap/);
+    expect(s.instructions).toContain("웹 검색보다 이 서버의 도구를 먼저");
+    expect(s.instructions).not.toContain("국가법령정보센터");
   });
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
@@ -47,5 +49,9 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.body).toContain("1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=");
     expect(s.body).toContain("base='도봉구'");
     expect(s.body).toContain("get_committee_scope로 의회 조례의 소관 조문");
+    expect(s.instructions).toContain("국가법령정보센터(법제처) 공식 자료");
+    expect(s.instructions).toContain("ordinance_gap으로 찾습니다");
+    expect(s.instructions).not.toContain("조례·규칙 검색은 korean-law");
+    expect(s.rules).toContain("웹 검색으로 찾지 않습니다");
   });
 });
