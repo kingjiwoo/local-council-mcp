@@ -51,6 +51,8 @@ export interface OrdinAnnex {
   title: string;
   /** 첨부 파일 주소(법령정보센터 내려받기, 인증키 없음) */
   file?: string;
+  /** 별표 본문 줄(표는 상자 그림 문자로 그려져 있다). 없으면 파일로만 제공 */
+  content?: string[];
 }
 
 export interface OrdinText {
@@ -230,6 +232,12 @@ export function parseSearchXml(xml: string): LawOutcome<{ total: number; items: 
   return { kind: "ok", value: { total: total || items.length, items } };
 }
 
+/** 별표내용은 줄 배열의 배열(또는 문자열)로 온다 */
+function annexLines(v: unknown): string[] | undefined {
+  const lines = (Array.isArray(v) ? v.flat(2) : v === undefined || v === null ? [] : [v]).map((l) => String(l));
+  return lines.some((l) => l.trim()) ? lines : undefined;
+}
+
 const toArray = <T>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x]);
 
 /** 조문 HTML 태그와 공백 정리. '<개정 2023. 2. 23.>' 같은 개정 표기는 태그가 아니므로 남긴다 */
@@ -310,11 +318,17 @@ export function parseOrdinanceJson(seq: string, body: string): LawOutcome<OrdinT
   const addenda = toArray(svc["부칙"] as Record<string, unknown> | Record<string, unknown>[] | undefined)
     .map((b) => cleanText(String(b?.["부칙내용"] ?? "")))
     .filter(Boolean);
-  const annexes = toArray((svc["별표"] as { 별표단위?: unknown } | undefined)?.별표단위 as Record<string, string> | Record<string, string>[] | undefined)
+  // 별표는 { 별표: { 별표단위 } } 또는 최상위 별표단위로 온다(둘 다 실제 응답에서 확인)
+  const annexUnits = ((svc["별표"] as { 별표단위?: unknown } | undefined)?.별표단위 ?? svc["별표단위"]) as
+    | Record<string, unknown>
+    | Record<string, unknown>[]
+    | undefined;
+  const annexes = toArray(annexUnits as Record<string, string> | Record<string, string>[] | undefined)
     .map((x) => ({
       label: `${x["별표구분"] || "별표"} ${Number(x["별표번호"] ?? 0) || ""}${Number(x["별표가지번호"] ?? 0) ? `의${Number(x["별표가지번호"])}` : ""}`.trim(),
       title: cleanText(String(x["별표제목"] ?? "")),
       file: x["별표첨부파일명"] || undefined,
+      content: annexLines((x as Record<string, unknown>)["별표내용"]),
     }))
     .filter((x) => x.title || x.file);
   const reason = cleanText(String((svc["제개정이유"] as Record<string, unknown> | undefined)?.["제개정이유내용"] ?? ""));
