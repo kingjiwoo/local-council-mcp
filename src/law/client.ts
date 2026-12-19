@@ -14,6 +14,11 @@
  * 인증 실패(키 오류·서버 IP 미등록)는 HTTP 200에 '사용자 정보 검증에 실패' 본문으로 온다. 이것과 키 미설정, HTML 안내 페이지,
  * 형식이 다른 응답은 모두 "unavailable"(확인하지 못함)로 돌려준다.
  * 일련번호(MST)는 조례의 판(개정)마다 달라지므로 본문은 일련번호를 키로 오래 캐시해도 된다.
+ *
+ * 국가 법령(법률·시행령)도 같은 OC로 읽는다(2026-12-20 확인).
+ * - 목록: lawSearch.do?target=law&type=XML&query= → <LawSearch><law><법령일련번호/><법령명한글/><법령구분명/><소관부처명/><시행일자/></law>
+ * - 본문: lawService.do?target=law&type=JSON&MST= → { 법령: { 기본정보, 조문: { 조문단위: [{조문번호, 조문여부, 조문제목, 조문내용, 항: [{항내용, 호: [{호내용, 목}]}]}] }, 별표: { 별표단위 } } }
+ *   조문내용은 '제4조(제목)'만 있고 본문은 항·호·목에 나뉘어 온다(항이 없는 조는 조문내용에 본문까지).
  */
 
 import { Cache, cacheKey, MemoryKv } from "../cache/store.js";
@@ -39,6 +44,16 @@ export interface OrdinItem {
   org: string;
   kind: string;
   promulgated: string;
+  effective: string;
+}
+
+export interface LawItem {
+  /** 법령일련번호(MST) */
+  seq: string;
+  name: string;
+  /** 법률, 대통령령, 총리령, 부령 등 */
+  kind: string;
+  ministry: string;
   effective: string;
 }
 
@@ -167,6 +182,26 @@ export class LawClient {
       const r = await this.get("lawService.do", params);
       if (r.kind !== "ok") return r;
       return parseOrdinanceJson(seq, r.value);
+    });
+  }
+
+  /** 국가 법령(법률·시행령 등) 이름 검색 */
+  async searchLaw(p: { query: string; display?: number }): Promise<LawOutcome<{ total: number; items: LawItem[] }>> {
+    const params = new URLSearchParams({ target: "law", type: "XML", query: p.query, display: String(p.display ?? 20) });
+    return this.cached(`ls:${params}`, SEARCH_TTL, "lawSearch.do", async () => {
+      const r = await this.get("lawSearch.do", params);
+      if (r.kind !== "ok") return r;
+      return parseLawSearchXml(r.value);
+    });
+  }
+
+  /** 국가 법령 본문. seq는 법령일련번호(MST). 조례 본문과 같은 모양으로 돌려준다(org는 소관부처) */
+  async getLaw(seq: string): Promise<LawOutcome<OrdinText>> {
+    const params = new URLSearchParams({ target: "law", type: "JSON", MST: seq });
+    return this.cached(`lt:${seq}`, TEXT_TTL, "lawService.do", async () => {
+      const r = await this.get("lawService.do", params);
+      if (r.kind !== "ok") return r;
+      return parseLawJson(seq, r.value);
     });
   }
 
@@ -389,6 +424,82 @@ export function parseOrdinanceJson(seq: string, body: string): LawOutcome<OrdinT
       addenda,
       annexes,
       reason: opt(reason),
+    },
+  };
+}
+
+export function parseLawSearchXml(xml: string): LawOutcome<{ total: number; items: LawItem[] }> {
+  if (!/<LawSearch[\s>]/.test(xml)) return unavailable("law", "FORMAT", "법령 목록 형식이 아닙니다");
+  const total = Number(tag(xml, "totalCnt") || 0);
+  const items: LawItem[] = [];
+  for (const m of xml.matchAll(/<law(?:\s[^>]*)?>([\s\S]*?)<\/law>/g)) {
+    const b = m[1]!;
+    const seq = tag(b, "법령일련번호");
+    if (!seq || tag(b, "현행연혁코드").replace("현행", "") !== "") continue; // 현행만
+    items.push({ seq, name: tag(b, "법령명한글"), kind: tag(b, "법령구분명"), ministry: tag(b, "소관부처명"), effective: tag(b, "시행일자") });
+  }
+  if (!items.length) return { kind: "empty" };
+  return { kind: "ok", value: { total: total || items.length, items } };
+}
+
+type Hang = { 항내용?: unknown; 호?: unknown };
+type Ho = { 호내용?: unknown; 목?: unknown };
+
+/** 조문단위 하나를 '제n조(제목) 본문\n① …\n1. …\n  가. …' 한 덩어리로 */
+function lawArticleText(a: Record<string, unknown>): string {
+  const lines = [cleanText(String(a["조문내용"] ?? ""))];
+  for (const h of toArray(a["항"] as Hang | Hang[] | undefined)) {
+    if (h?.항내용) lines.push(cleanText(String(h.항내용)));
+    for (const ho of toArray(h?.호 as Ho | Ho[] | undefined)) {
+      if (ho?.호내용) lines.push(cleanText(String(ho.호내용)));
+      for (const mok of toArray(ho?.목 as { 목내용?: unknown } | { 목내용?: unknown }[] | undefined)) {
+        if (mok?.목내용) lines.push(`  ${cleanText(String(mok.목내용))}`);
+      }
+    }
+  }
+  return lines.filter(Boolean).join("\n");
+}
+
+export function parseLawJson(seq: string, body: string): LawOutcome<OrdinText> {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return unavailable("law", "FORMAT", "법령 본문을 읽지 못했습니다");
+  }
+  const l = (json as { 법령?: Record<string, unknown> })?.법령;
+  if (!l) return unavailable("law", "FORMAT", "법령 본문 형식이 아닙니다");
+  const info = (l["기본정보"] ?? {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" ? v : v && typeof v === "object" && "content" in v ? String((v as { content: unknown }).content) : "");
+  const units = toArray((l["조문"] as { 조문단위?: unknown } | undefined)?.조문단위 as Record<string, unknown> | Record<string, unknown>[] | undefined);
+  const articles = units
+    .filter((a) => a["조문여부"] === "조문")
+    .map((a) => ({ title: cleanText(String(a["조문제목"] ?? "")), text: lawArticleText(a) }))
+    .filter((a) => a.text);
+  const annexUnits = toArray((l["별표"] as { 별표단위?: unknown } | undefined)?.별표단위 as Record<string, unknown> | Record<string, unknown>[] | undefined);
+  const annexes = annexUnits
+    .map((x) => ({
+      label: `${str(x["별표구분"]) || "별표"} ${Number(x["별표번호"] ?? 0) || ""}${Number(x["별표가지번호"] ?? 0) ? `의${Number(x["별표가지번호"])}` : ""}`.trim(),
+      title: cleanText(String(x["별표제목"] ?? "")),
+      file: str(x["별표PDF파일명"]) || undefined,
+      content: annexLines(x["별표내용"]),
+    }))
+    .filter((x) => x.title);
+  const dept = toArray((info["연락부서"] as { 부서단위?: unknown } | undefined)?.부서단위 as Record<string, unknown> | Record<string, unknown>[] | undefined)[0];
+  const opt = (v: string) => (v.trim() ? v.trim() : undefined);
+  return {
+    kind: "ok",
+    value: {
+      seq,
+      name: str(info["법령명_한글"]),
+      org: str(info["소관부처"]),
+      promulgated: str(info["공포일자"]),
+      effective: str(info["시행일자"]),
+      articles,
+      revision: opt(str(info["제개정구분"])),
+      department: dept ? opt(str(dept["부서명"])) : undefined,
+      phone: dept ? opt(str(dept["부서연락처"])) : undefined,
+      annexes,
     },
   };
 }

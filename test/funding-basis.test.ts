@@ -21,6 +21,11 @@ const SEARCH = {
   보조금: fx("search_seoul_bojogeum.xml"),
   // knd=30002(규칙)
   "서울특별시 지방보조금 관리 조례 시행규칙": fx("search_seoul_bojogeum_rule.xml"),
+  // 2026-12-20 국가 법령 검색(target=law)
+  "law:보조금 관리에 관한 법률": fx("search_law_bojogeum.xml"),
+  "law:보조금 관리에 관한 법률 시행령": fx("search_law_bojogeum.xml"),
+  "law:국가재정법": fx("search_law_fiscal.xml"),
+  "law:고독사": fx("search_law_godoksa.xml"),
 };
 const TEXTS = {
   "2001369": fx("ordin_2001369.json"),
@@ -28,6 +33,11 @@ const TEXTS = {
   "2070423": fx("ordin_2070423.json"),
   // 시행규칙: 조문 앞 4개, 별표 1·2만 남김
   "2130717": fx("ordin_2130717.json"),
+  // 국가 법령: 필요한 조문과 별표만 남김
+  "292123": fx("law_292123.json"),
+  "286449": fx("law_286449.json"),
+  "292785": fx("law_292785.json"),
+  "254853": fx("law_254853.json"),
 };
 
 function deps(): ServerDeps {
@@ -93,6 +103,26 @@ describe("find_funding_basis", () => {
     const { text } = await call({ region: "도봉", keywords: ["노인맞춤돌봄"], ordinance_queries: ["고립"] });
     expect(text).toContain("사업명에 '노인맞춤돌봄'가 든 사업 1개");
     expect(text).toMatch(/\| 33 \| 노인맞춤돌봄서비스 \| 지방비의 50% \|/);
+  });
+
+  it("국비: 기준보조율 별표, 법률의 국가 보조 조항, 신청 시기", async () => {
+    const { text } = await call({ region: "도봉", keywords: ["돌봄"], law_queries: ["고독사"] });
+    expect(text).toContain("### 5. 국비(국고보조) 근거");
+    expect(text).toContain("보조금 지급 대상 사업의 범위와 기준보조율(제4조제1항 본문 관련): 보조 대상 사업 122개");
+    expect(text).toMatch(/\| 79 \| 방과 후 돌봄서비스 \| 서울: 30 지방: 50 \|/);
+    expect(text).toMatch(/\| 122 \| 그 밖에 국가와/);
+    expect(text).toContain("「고독사 예방 및 관리에 관한 법률」 (시행 2024-03-15, 소관 보건복지부 지역복지과 044-202-3124)");
+    expect(text).toMatch(/제19조\(비용의 지원 등\) — \*\*지방자치단체에 보조·지원할 수 있다고 명시\*\*/);
+    expect(text).toMatch(/제16조\(고독사 예방을 위한 상담ㆍ교육\) — 지방자치단체가 받는 쪽으로 명시되지 않음/);
+    expect(text).toContain("해당 회계연도의 전년도 4월 30일 이전");
+    expect(text).toContain("매년 5월 31일까지");
+    expect(text).toContain("가장 빠른 대상은 2028년 국가 예산(2027-04-30 이전 신청)");
+    expect(text).not.toContain("[UNCONFIRMED]");
+  });
+
+  it("국비 근거 법률을 못 찾으면 law_queries를 안내한다", async () => {
+    const { text } = await call({ region: "도봉", keywords: ["고립"] });
+    expect(text).toContain("찾지 못함 [NO_MATCH]: 법률 이름에서 '고립'를 찾지 못했습니다. law_queries");
   });
 
   it("광역을 주면 되묻는다", async () => {

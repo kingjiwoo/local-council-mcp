@@ -73,6 +73,10 @@ export function fakeLaw(search: Record<string, string>, texts: Record<string, st
     const url = new URL(String(input));
     calls.push(url);
     const q = url.searchParams;
+    if (url.pathname.endsWith("lawSearch.do") && q.get("target") === "law") {
+      const xml = search[`law:${q.get("query") ?? ""}`];
+      return new Response(xml ?? "<?xml version=\"1.0\"?><LawSearch><totalCnt>0</totalCnt></LawSearch>");
+    }
     if (url.pathname.endsWith("lawSearch.do")) {
       const xml = search[q.get("query") ?? ""];
       return new Response(xml ?? "<?xml version=\"1.0\"?><OrdinSearch><totalCnt>0</totalCnt></OrdinSearch>");
