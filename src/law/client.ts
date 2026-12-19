@@ -16,6 +16,7 @@
  * 일련번호(MST)는 조례의 판(개정)마다 달라지므로 본문은 일련번호를 키로 오래 캐시해도 된다.
  */
 
+import { Cache, cacheKey, MemoryKv } from "../cache/store.js";
 import { reportUnavailable } from "../log.js";
 import { type Unavailable, unavailable } from "../outcome.js";
 
@@ -82,11 +83,12 @@ export interface LawClientOptions {
   backoffMs?: number;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** 메모리와 공유 저장소. 없으면 이 클라이언트만의 메모리 */
+  cache?: Cache;
 }
 
 const SEARCH_TTL = 12 * 3600_000;
 const TEXT_TTL = 7 * 24 * 3600_000;
-const MAX_CACHE = 2000;
 
 export class LawClient {
   private readonly oc: string | undefined;
@@ -96,7 +98,7 @@ export class LawClient {
   private readonly backoffMs: number;
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
-  private readonly cache = new Map<string, { at: number; ttl: number; value: LawOutcome<unknown> }>();
+  private readonly cache: Cache;
 
   constructor(opts: LawClientOptions = {}) {
     this.oc = opts.oc?.trim() || undefined;
@@ -106,6 +108,7 @@ export class LawClient {
     this.backoffMs = opts.backoffMs ?? 1_000;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.now = opts.now ?? Date.now;
+    this.cache = opts.cache ?? new Cache(new MemoryKv(2000, this.now));
   }
 
   get hasKey(): boolean {
@@ -145,15 +148,13 @@ export class LawClient {
   }
 
   private async cached<T>(key: string, ttl: number, op: string, load: () => Promise<LawOutcome<T>>): Promise<LawOutcome<T>> {
-    const hit = this.cache.get(key);
-    if (hit && this.now() - hit.at < hit.ttl) return hit.value as LawOutcome<T>;
+    const k = cacheKey("law", key);
+    const hit = await this.cache.get<LawOutcome<T>>(k);
+    if (hit) return hit;
     const value = await load();
     if (value.kind === "unavailable") reportUnavailable(value, op);
     // 확인하지 못한 결과는 캐시하지 않는다(다음 호출에서 다시 시도)
-    if (value.kind !== "unavailable") {
-      if (this.cache.size >= MAX_CACHE) this.cache.delete(this.cache.keys().next().value!);
-      this.cache.set(key, { at: this.now(), ttl, value });
-    }
+    else await this.cache.set(k, value, ttl);
     return value;
   }
 
