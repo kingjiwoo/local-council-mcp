@@ -68,7 +68,9 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
       const dl = deptLine(filter, rows);
       const out: string[] = [];
       out.push(`## ${region.name} ${year}년 세출 집행 실적`);
-      out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${year >= current ? " (회계연도 진행 중이라 집행률이 낮게 나오는 것이 정상)" : ""}`);
+      const life = deps.regions.lifecycle(region.lafCd, year);
+      out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${life.capAt ? " (폐지 전 마지막 날)" : year >= current ? " (회계연도 진행 중이라 집행률이 낮게 나오는 것이 정상)" : ""}`);
+      if (life.note) out.push(`- 행정체제 개편: ${life.note}`);
       if (!rows.length) {
         out.push("", "조건에 맞는 세부사업이 없습니다.", "", sourceLine(DATASETS.QWGJK.name, cur.asOf));
         return text(out.join("\n"));

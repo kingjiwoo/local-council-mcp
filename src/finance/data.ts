@@ -96,6 +96,8 @@ export interface FinanceDataOptions {
   pastTtlMs?: number;
   /** 올해 캐시 유지 시간 */
   currentTtlMs?: number;
+  /** 행정체제 개편 사정(폐지 전 마지막 날, 출범 전 등). RegionIndex.lifecycle */
+  lifecycle?: (lafCd: string, fyr: number) => { capAt?: string; empty?: string };
 }
 
 export class FinanceData {
@@ -111,11 +113,14 @@ export class FinanceData {
     this.now = opts.now ?? (() => new Date());
     this.pastTtl = opts.pastTtlMs ?? 24 * 3600_000;
     this.currentTtl = opts.currentTtlMs ?? 3600_000;
+    this.lifecycle = opts.lifecycle;
   }
+
+  private readonly lifecycle?: FinanceDataOptions["lifecycle"];
 
   /** 같은 캐시를 쓰되 다른 지방재정365 클라이언트(본인 키)로 부르는 복사본 */
   withClient(client: LofinClient): FinanceData {
-    const copy = new FinanceData(client, { now: this.now, pastTtlMs: this.pastTtl, currentTtlMs: this.currentTtl });
+    const copy = new FinanceData(client, { now: this.now, pastTtlMs: this.pastTtl, currentTtlMs: this.currentTtl, lifecycle: this.lifecycle });
     copy.cache = this.cache;
     return copy;
   }
@@ -173,9 +178,16 @@ export class FinanceData {
         reason: `${fyr}회계연도는 아직 시작되지 않아 자료가 없습니다. 의회가 심사 중인 예산안이나 의결된 ${fyr}년 본예산은 지방재정365 세부사업 자료에 회계연도가 시작된 뒤에 나옵니다. 그 전에는 집행부 예산서(예산안 책자)로 확인하세요`,
       };
 
-    // 지난 해: 12월 31일. 올해: 어제부터 최대 10일 전까지 거슬러 올라간다.
-    const candidates =
-      fyr < thisYear ? [`${fyr}1231`] : Array.from({ length: 10 }, (_, i) => addDays(today, -(i + 1))).filter((d) => d.startsWith(String(fyr)));
+    const life = this.lifecycle?.(lafCd, fyr) ?? {};
+    if (life.empty) return { kind: "empty", reason: life.empty };
+
+    // 지난 해: 12월 31일. 올해: 어제부터 최대 10일 전까지 거슬러 올라간다. 폐지된 곳은 마지막 날부터.
+    const end = life.capAt && life.capAt < today ? addDays(life.capAt, 1) : undefined;
+    const candidates = end
+      ? Array.from({ length: 10 }, (_, i) => addDays(end, -(i + 1)))
+      : fyr < thisYear
+        ? [`${fyr}1231`]
+        : Array.from({ length: 10 }, (_, i) => addDays(today, -(i + 1))).filter((d) => d.startsWith(String(fyr)));
     let lastReason = "";
     for (const ymd of candidates) {
       const c: FetchOutcome = await this.client.count(DATASETS.QWGJK.code, { fyr, exe_ymd: ymd, laf_cd: lafCd });

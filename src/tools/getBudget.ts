@@ -213,7 +213,9 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
       const prevRows = prev?.kind === "ok" ? applyFilter(prev.rows, filter) : undefined;
       const out: string[] = [];
       out.push(`## ${region.name} ${year}년 세출예산 (${args.group_by}별)`);
-      out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${year === deps.finance.currentYear() ? " (회계연도 진행 중, 추경에 따라 바뀜)" : ""}`);
+      const life = deps.regions.lifecycle(region.lafCd, year);
+      out.push("", `- 범위: ${describeFilter(filter)}`, `- 기준일: ${formatYmd(cur.asOf)}${life.capAt ? " (폐지 전 마지막 날)" : year === deps.finance.currentYear() ? " (회계연도 진행 중, 추경에 따라 바뀜)" : ""}`);
+      if (life.note) out.push(`- 행정체제 개편: ${life.note}`);
       if (prev && prev.kind !== "ok") out.push(`- 전년(${year - 1}) 자료: ${prev.kind === "unavailable" ? UNAVAILABLE_PREFIX : "없음"} (${prev.reason})`);
       if (prev?.kind === "ok") out.push(`- 전년 기준일: ${formatYmd(prev.asOf)}`);
 

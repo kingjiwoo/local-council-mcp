@@ -18,6 +18,7 @@ export const config = {
   /** 아이콘 등 공개 파일의 기준 주소 */
   publicUrl: (process.env.PUBLIC_URL ?? "https://local-council-mcp.vercel.app").replace(/\/$/, ""),
   regionsPath: process.env.REGIONS_PATH ?? repoPath("data", "regions.json"),
+  regionChangesPath: process.env.REGION_CHANGES_PATH ?? repoPath("data", "region-changes.json"),
   councilsDir: process.env.COUNCILS_DIR ?? repoPath("councils"),
   /** 법령정보센터 기초자치단체 기관코드(scripts/gen-law-orgs.ts로 만듦) */
   lawOrgsPath: process.env.LAW_ORGS_PATH ?? repoPath("data", "law-orgs.json"),
