@@ -11,7 +11,9 @@
  */
 
 import { type Cache, cacheKey } from "../cache/store.js";
+import { createHash } from "node:crypto";
 import { reportUnavailable } from "../log.js";
+import { attemptTimeout, Inflight, remainingMs, upstreamGate } from "../runtime.js";
 import { type Unavailable, unavailable } from "../outcome.js";
 
 export const LOFIN_HUB = "https://www.lofin365.go.kr/lf/hub";
@@ -41,6 +43,11 @@ export interface LofinClientOptions {
   /** 공용 키 하루 상한 확인. 자료원 호출 직전에 부르고 false면 부르지 않는다 */
   quota?: () => Promise<boolean>;
 }
+
+/** 같은 키·같은 요청이 동시에 오면 한 번만 부른다(인스턴스 안) */
+const inflight = new Inflight<PageResult>();
+const deadline = () =>
+  unavailable("lofin", "DEADLINE", "이번 질문에 쓸 수 있는 시간이 다 되어 지방재정365 응답을 끝까지 기다리지 못했습니다. 범위를 좁히거나 잠시 뒤 다시 조회하세요");
 
 /** 지난 회계연도는 하루, 올해·연도 없는 요청은 1시간 */
 const PAST_TTL = 24 * 3600_000;
@@ -159,7 +166,10 @@ export class LofinClient {
     if (this.keyOwner === "server" && this.quota && !(await this.quota())) {
       return { outcome: unavailable("lofin", "QUOTA", "지방재정365 공용 키가 오늘 이 서버의 사용 한도에 닿았습니다") };
     }
-    const result = keyed(await this.fetchPageRemote(dataset, params, page, pageSize), this.keyOwner);
+    const flightKey = createHash("sha256")
+      .update(JSON.stringify([this.apiKey ?? "", dataset, Object.entries(params).sort(([a], [b]) => a.localeCompare(b)), page, pageSize]))
+      .digest("base64url");
+    const result = keyed(await inflight.run(flightKey, () => this.fetchPageRemote(dataset, params, page, pageSize)), this.keyOwner);
     // 인증키 없이 받은 표본(5건)은 저장하지 않는다. 확인하지 못한 결과도 저장하지 않는다
     if (shared && key && this.hasKey && result.outcome.kind !== "unavailable") {
       const fyr = Number(params.fyr);
@@ -185,12 +195,21 @@ export class LofinClient {
     let lastError = "알 수 없는 오류";
     let lastCode = "NETWORK";
     let lastStatus: number | undefined;
+    const gate = upstreamGate("lofin");
     for (let attempt = 0; attempt < this.retries; attempt++) {
-      if (attempt > 0 && this.backoffMs > 0) await sleep(this.backoffMs * attempt);
+      if (attempt > 0 && this.backoffMs > 0) {
+        const wait = this.backoffMs * attempt;
+        // 기다린 뒤 한 번 더 부를 시간이 없으면 재시도하지 않는다
+        if (remainingMs() - wait < 3_000) break;
+        await sleep(wait);
+      }
+      const timeout = attemptTimeout(this.timeoutMs);
+      if (timeout < 1_000) return { outcome: deadline() };
+      if (!(await gate.acquire(remainingMs() - 2_000))) return { outcome: deadline() };
       try {
         const res = await this.fetchImpl(url, {
           headers: { "User-Agent": "local-council-mcp" },
-          signal: AbortSignal.timeout(this.timeoutMs),
+          signal: AbortSignal.timeout(attemptTimeout(this.timeoutMs)),
         });
         if (!res.ok) {
           lastError = `HTTP ${res.status}`;
@@ -202,15 +221,19 @@ export class LofinClient {
         const body: unknown = await res.json();
         return { outcome: parseHubResponse(dataset, body) };
       } catch (e) {
+        if (remainingMs() < 1_500) return { outcome: deadline() };
         lastError = e instanceof Error ? e.message : String(e);
         lastCode = "NETWORK";
         lastStatus = undefined;
+      } finally {
+        gate.release();
       }
     }
     return {
       outcome: unavailable("lofin", lastCode, `지방재정365 응답을 받지 못했습니다 (${lastError}).`, lastStatus),
     };
   }
+
 }
 
 /** 키 오류·이용 한도를 키 주인에 맞게 바꾼다 */

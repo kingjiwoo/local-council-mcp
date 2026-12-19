@@ -18,6 +18,7 @@
 
 import { Cache, cacheKey, MemoryKv } from "../cache/store.js";
 import { reportUnavailable } from "../log.js";
+import { attemptTimeout, Inflight, remainingMs, upstreamGate } from "../runtime.js";
 import { type Unavailable, unavailable } from "../outcome.js";
 
 export const LAW_DRF = "https://www.law.go.kr/DRF";
@@ -91,6 +92,9 @@ export interface LawClientOptions {
   quota?: () => Promise<boolean>;
 }
 
+const deadline = () =>
+  unavailable("law", "DEADLINE", "이번 질문에 쓸 수 있는 시간이 다 되어 법령정보센터 응답을 끝까지 기다리지 못했습니다. 범위를 좁히거나 잠시 뒤 다시 조회하세요");
+
 const SEARCH_TTL = 12 * 3600_000;
 const TEXT_TTL = 7 * 24 * 3600_000;
 
@@ -103,6 +107,8 @@ export class LawClient {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private readonly cache: Cache;
+  /** 같은 요청이 동시에 오면 한 번만 부른다 */
+  private readonly inflight = new Inflight<LawOutcome<unknown>>();
   private readonly keyOwner: "server" | "member";
   private readonly quota: (() => Promise<boolean>) | undefined;
 
@@ -168,11 +174,13 @@ export class LawClient {
     const k = cacheKey("law", key);
     const hit = await this.cache.get<LawOutcome<T>>(k);
     if (hit) return hit;
-    const value = await load();
-    if (value.kind === "unavailable") reportUnavailable(value, op);
-    // 확인하지 못한 결과는 캐시하지 않는다(다음 호출에서 다시 시도)
-    else await this.cache.set(k, value, ttl);
-    return value;
+    return this.inflight.run(k, async () => {
+      const value = await load();
+      if (value.kind === "unavailable") reportUnavailable(value, op);
+      // 확인하지 못한 결과는 캐시하지 않는다(다음 호출에서 다시 시도)
+      else await this.cache.set(k, value, ttl);
+      return value;
+    }) as Promise<LawOutcome<T>>;
   }
 
   private async get(path: string, params: URLSearchParams): Promise<LawOutcome<string>> {
@@ -185,10 +193,17 @@ export class LawClient {
     const url = new URL(`${this.baseUrl}/${path}`);
     url.search = new URLSearchParams([["OC", this.oc], ...params]).toString();
     let last: LawOutcome<string> = unavailable("law", "NETWORK", "응답을 받지 못했습니다");
+    const gate = upstreamGate("law");
     for (let attempt = 0; attempt < this.retries; attempt++) {
-      if (attempt > 0 && this.backoffMs) await new Promise((r) => setTimeout(r, this.backoffMs * attempt));
+      if (attempt > 0 && this.backoffMs) {
+        const wait = this.backoffMs * attempt;
+        if (remainingMs() - wait < 3_000) break;
+        await new Promise((r) => setTimeout(r, wait));
+      }
+      if (attemptTimeout(this.timeoutMs) < 1_000) return deadline();
+      if (!(await gate.acquire(remainingMs() - 2_000))) return deadline();
       try {
-        const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(this.timeoutMs) });
+        const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(attemptTimeout(this.timeoutMs)) });
         const body = await res.text();
         if (!res.ok) {
           last = unavailable("law", "HTTP", `HTTP ${res.status}`, res.status);
@@ -211,7 +226,10 @@ export class LawClient {
         }
         return { kind: "ok", value: body };
       } catch (e) {
+        if (remainingMs() < 1_500) return deadline();
         last = unavailable("law", "NETWORK", `연결 실패 (${(e as Error).message})`);
+      } finally {
+        gate.release();
       }
     }
     return last;

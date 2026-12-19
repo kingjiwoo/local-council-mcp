@@ -11,7 +11,7 @@ export interface Unavailable {
   /**
    * 지방재정365: 허브 결과 코드(ERROR-290, ERROR-300 …) 또는 NO_KEY, TOO_MANY_PAGES, HTTP, NETWORK, MALFORMED.
    * 법령정보센터: NO_KEY, AUTH, HTTP, HTML, FORMAT, NETWORK.
-   * 서버 안에서 생긴 것: INCOMPLETE(검색 결과를 끝까지 받지 못함), QUOTA(공용 키 한도), MEMBER_KEY(본인 키 거부·한도).
+   * 서버 안에서 생긴 것: INCOMPLETE(검색 결과를 끝까지 받지 못함), QUOTA(공용 키 한도), MEMBER_KEY(본인 키 거부·한도), DEADLINE(도구 시간 예산 소진).
    */
   code: string;
   reason: string;
@@ -40,7 +40,7 @@ export function categorize(u: Unavailable): Category {
   if (u.code === "QUOTA") return "quota";
   if (u.code === "MEMBER_KEY") return "input";
   if (u.code === "INCOMPLETE" || u.code === "TOO_MANY_PAGES") return "data";
-  if (u.code === "NETWORK" || u.code === "EMPTY_BODY") return "upstream";
+  if (u.code === "NETWORK" || u.code === "EMPTY_BODY" || u.code === "DEADLINE") return "upstream";
   if (u.code === "HTTP") return (u.status ?? 500) >= 500 || u.status === 429 ? "upstream" : "fix";
   if (u.source === "law" && u.code === "HTML") return "upstream"; // 점검 안내가 대부분. 인증 거부는 AUTH로 따로 잡는다
   if (u.source === "lofin" && LOFIN_UPSTREAM.has(u.code)) return "upstream";
