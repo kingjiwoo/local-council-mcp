@@ -6,7 +6,7 @@ import { formatYmd8 } from "../law/committee.js";
 import { ordinanceGap } from "../law/gap.js";
 import { DATASETS } from "../lofin/datasets.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { mapLimit, text } from "./common.js";
+import { mapLimit, text, unconfirmed } from "./common.js";
 import { type RegionStat, selectTargets, statOf } from "./compareRegions.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
@@ -65,7 +65,7 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
       const qLabel = queries.map((q) => `'${q}'`).join(", ");
       const g = await ordinanceGap(deps.law, queries, targets, args.kind);
       if (g.kind === "unavailable") {
-        return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${qLabel} 조례 유무. ${g.reason}.`);
+        return text(unconfirmed(`${qLabel} 조례 유무`, g));
       }
       const gap = g.value;
 

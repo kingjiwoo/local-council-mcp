@@ -16,6 +16,8 @@
  * 일련번호(MST)는 조례의 판(개정)마다 달라지므로 본문은 일련번호를 키로 오래 캐시해도 된다.
  */
 
+import { type Unavailable, unavailable } from "../outcome.js";
+
 export const LAW_DRF = "https://www.law.go.kr/DRF";
 
 /** 자치법규 종류 코드 */
@@ -24,7 +26,7 @@ export const ORDIN_KIND = { 조례: "30001", 규칙: "30002", 의회규칙: "300
 export type LawOutcome<T> =
   | { kind: "ok"; value: T }
   | { kind: "empty" }
-  | { kind: "unavailable"; reason: string; code?: "NO_KEY" | "AUTH" | "HTTP" | "HTML" | "FORMAT" | "NETWORK" };
+  | Unavailable;
 
 export interface OrdinItem {
   /** 자치법규일련번호(MST). 판마다 다르다 */
@@ -153,48 +155,36 @@ export class LawClient {
 
   private async get(path: string, params: URLSearchParams): Promise<LawOutcome<string>> {
     if (!this.oc) {
-      return {
-        kind: "unavailable",
-        code: "NO_KEY",
-        reason: "법령정보센터 인증키(LAW_OC)가 서버에 설정되지 않았습니다",
-      };
+      return unavailable("law", "NO_KEY", "법령정보센터 인증키(LAW_OC)가 서버에 설정되지 않았습니다");
     }
     const url = new URL(`${this.baseUrl}/${path}`);
     url.search = new URLSearchParams([["OC", this.oc], ...params]).toString();
-    let last: LawOutcome<string> = { kind: "unavailable", code: "NETWORK", reason: "응답을 받지 못했습니다" };
+    let last: LawOutcome<string> = unavailable("law", "NETWORK", "응답을 받지 못했습니다");
     for (let attempt = 0; attempt < this.retries; attempt++) {
       if (attempt > 0 && this.backoffMs) await new Promise((r) => setTimeout(r, this.backoffMs * attempt));
       try {
         const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(this.timeoutMs) });
         const body = await res.text();
         if (!res.ok) {
-          last = { kind: "unavailable", code: "HTTP", reason: `HTTP ${res.status}` };
+          last = unavailable("law", "HTTP", `HTTP ${res.status}`);
           if (res.status >= 500) continue;
           return last;
         }
         if (!body.trim()) {
-          last = { kind: "unavailable", code: "FORMAT", reason: "빈 응답" };
+          last = unavailable("law", "FORMAT", "빈 응답");
           continue;
         }
         if (body.length < 2000 && body.includes("사용자 정보 검증에 실패")) {
           // HTTP 200에 <Response><result>…</result><msg>…</msg></Response> 또는 {"result":…,"msg":…}
-          return {
-            kind: "unavailable",
-            code: "AUTH",
-            reason: "법령정보센터가 인증을 거부했습니다(사용자 정보 검증 실패: 인증키나 이 서버의 IP·도메인이 등록되지 않음)",
-          };
+          return unavailable("law", "AUTH", "법령정보센터가 인증을 거부했습니다(사용자 정보 검증 실패: 인증키나 이 서버의 IP·도메인이 등록되지 않음)");
         }
         if (/^\s*<!DOCTYPE html|^\s*<html/i.test(body)) {
           // 인증키 오류, 서버 IP 미등록, 점검 안내가 HTML 페이지로 온다
-          return {
-            kind: "unavailable",
-            code: "HTML",
-            reason: "법령정보센터가 안내 페이지를 돌려주었습니다(인증키, 서버 IP 등록, 점검 여부 확인 필요)",
-          };
+          return unavailable("law", "HTML", "법령정보센터가 안내 페이지를 돌려주었습니다(인증키, 서버 IP 등록, 점검 여부 확인 필요)");
         }
         return { kind: "ok", value: body };
       } catch (e) {
-        last = { kind: "unavailable", code: "NETWORK", reason: `연결 실패 (${(e as Error).message})` };
+        last = unavailable("law", "NETWORK", `연결 실패 (${(e as Error).message})`);
       }
     }
     return last;
@@ -218,7 +208,7 @@ function decode(s: string): string {
 }
 
 export function parseSearchXml(xml: string): LawOutcome<{ total: number; items: OrdinItem[] }> {
-  if (!/<OrdinSearch[\s>]/.test(xml)) return { kind: "unavailable", code: "FORMAT", reason: "자치법규 목록 형식이 아닙니다" };
+  if (!/<OrdinSearch[\s>]/.test(xml)) return unavailable("law", "FORMAT", "자치법규 목록 형식이 아닙니다");
   const total = Number(tag(xml, "totalCnt") || 0);
   const items: OrdinItem[] = [];
   for (const m of xml.matchAll(/<law(?:\s[^>]*)?>([\s\S]*?)<\/law>/g)) {
@@ -304,10 +294,10 @@ export function parseOrdinanceJson(seq: string, body: string): LawOutcome<OrdinT
   try {
     json = JSON.parse(body);
   } catch {
-    return { kind: "unavailable", code: "FORMAT", reason: "자치법규 본문을 읽지 못했습니다" };
+    return unavailable("law", "FORMAT", "자치법규 본문을 읽지 못했습니다");
   }
   const svc = (json as { LawService?: Record<string, unknown> })?.LawService;
-  if (!svc) return { kind: "unavailable", code: "FORMAT", reason: "자치법규 본문 형식이 아닙니다" };
+  if (!svc) return unavailable("law", "FORMAT", "자치법규 본문 형식이 아닙니다");
   const info = (svc["자치법규기본정보"] ?? {}) as Record<string, string>;
   const raw = toArray((svc["조문"] as { 조?: unknown } | undefined)?.조) as Record<string, unknown>[];
   const articles = raw

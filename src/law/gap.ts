@@ -7,6 +7,7 @@
 import type { Region } from "../regions/types.js";
 import { type LawClient, ORDIN_KIND, type OrdinItem } from "./client.js";
 import { commonOrgCode, isOrgOf } from "./orgs.js";
+import { type Unavailable, unavailable } from "../outcome.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 const MAX_PAGES = 10;
@@ -14,7 +15,7 @@ const MAX_PAGES = 10;
 export type GapStatus =
   | { kind: "있음"; items: OrdinItem[] }
   | { kind: "찾지 못함" }
-  | { kind: "확인하지 못함"; reason: string };
+  | { kind: "확인하지 못함"; failure: Unavailable };
 
 export interface GapSearch {
   query: string;
@@ -42,7 +43,7 @@ export async function collectOrdinances(
   law: LawClient,
   queries: string[],
   opts: { knd?: string; org?: string; search?: 1 | 2; maxPages?: number },
-): Promise<{ kind: "ok"; value: Collected } | { kind: "unavailable"; reason: string }> {
+): Promise<{ kind: "ok"; value: Collected } | Unavailable> {
   const items = new Map<string, OrdinItem>();
   const searches: GapSearch[] = [];
   const maxPages = opts.maxPages ?? MAX_PAGES;
@@ -72,7 +73,7 @@ export async function ordinanceGap(
   queries: string[],
   regions: Region[],
   kind: keyof typeof ORDIN_KIND = "조례",
-): Promise<{ kind: "ok"; value: GapResult } | { kind: "unavailable"; reason: string }> {
+): Promise<{ kind: "ok"; value: GapResult } | Unavailable> {
   const org = commonOrgCode(regions);
   const c = await collectOrdinances(law, queries, { knd: ORDIN_KIND[kind], org });
   if (c.kind === "unavailable") return c;
@@ -86,7 +87,11 @@ export async function ordinanceGap(
     else
       byRegion.set(region.lafCd, {
         kind: "확인하지 못함",
-        reason: incomplete.map((s) => `'${s.query}' 검색 결과 ${s.total}건 중 ${s.fetched}건만 받음`).join(", "),
+        failure: unavailable(
+          "law",
+          "INCOMPLETE",
+          incomplete.map((s) => `'${s.query}' 검색 결과 ${s.total}건 중 ${s.fetched}건만 받음`).join(", "),
+        ),
       });
   }
   return { kind: "ok", value: { searches, org, byRegion } };

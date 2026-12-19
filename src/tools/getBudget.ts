@@ -15,7 +15,7 @@ import {
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatDiffEok, formatEok, formatPct, formatRate, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { committeeScope, pickRegion, text } from "./common.js";
+import { committeeScope, noYearData, pickRegion, text } from "./common.js";
 
 export const filterInputs = {
   scope: z
@@ -94,10 +94,7 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
         deps.finance.year(region.lafCd, year),
         args.compare_prev ? deps.finance.year(region.lafCd, year - 1) : Promise.resolve(undefined),
       ]);
-      if (cur.kind !== "ok") {
-        const head = cur.kind === "unavailable" ? UNAVAILABLE_PREFIX : "해당 데이터 없음";
-        return text(`${head}: ${region.name} ${year}년 세출예산. ${cur.reason}`, cur.kind === "unavailable");
-      }
+      if (cur.kind !== "ok") return noYearData(`${region.name} ${year}년 세출예산`, cur);
 
       const rows = applyFilter(cur.rows, filter);
       const dl = deptLine(filter, rows);

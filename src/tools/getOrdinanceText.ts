@@ -1,12 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { table, UNAVAILABLE_PREFIX } from "../format.js";
+import { table } from "../format.js";
 import type { OrdinArticle, OrdinItem, OrdinText } from "../law/client.js";
 import { articleNo, formatYmd8 } from "../law/committee.js";
 import { collectOrdinances } from "../law/gap.js";
 import { isOrgOf, lawOrgCode } from "../law/orgs.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { pickRegion, text } from "./common.js";
+import { pickRegion, text, unconfirmed } from "./common.js";
+import type { Unavailable } from "../outcome.js";
 import { nameMatches } from "./searchOrdinance.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -30,12 +31,12 @@ async function findByName(
   deps: ServerDeps,
   regionName: string,
   name: string,
-): Promise<{ seq: string } | { message: string; unavailable?: boolean }> {
+): Promise<{ seq: string } | { message: string } | { failure: Unavailable }> {
   const picked = pickRegion(deps.regions, regionName);
   if ("message" in picked) return { message: picked.message };
   const region = picked.region;
   const c = await collectOrdinances(deps.law, [name], { org: lawOrgCode(region), maxPages: 2 });
-  if (c.kind === "unavailable") return { message: c.reason, unavailable: true };
+  if (c.kind === "unavailable") return { failure: c };
   const mine = [...c.value.items.values()].filter((it) => isOrgOf(region, it.org));
   const incomplete = c.value.searches.some((x) => x.fetched < x.total);
   const want = squash(name);
@@ -101,11 +102,12 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
       if (!seq) {
         if (!args.region || !args.name) return text("seq(일련번호)나 region과 name을 함께 주세요. 일련번호는 search_ordinance로 찾을 수 있습니다.", true);
         const f = await findByName(deps, args.region, args.name);
-        if ("message" in f) return text(f.unavailable ? `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${args.region} '${args.name}' 자치법규. ${f.message}.` : f.message);
+        if ("failure" in f) return text(unconfirmed(`${args.region} '${args.name}' 자치법규`, f.failure));
+        if ("message" in f) return text(f.message);
         seq = f.seq;
       }
       const r = await deps.law.getOrdinance(seq);
-      if (r.kind === "unavailable") return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: 자치법규 일련번호 ${seq} 본문. ${r.reason}.`);
+      if (r.kind === "unavailable") return text(unconfirmed(`자치법규 일련번호 ${seq} 본문`, r));
       if (r.kind === "empty" || !r.value.name) return text(`일련번호 ${seq}인 자치법규 본문을 받지 못했습니다. 일련번호는 개정되면 바뀌니 search_ordinance로 현행 일련번호를 다시 찾으세요.`);
       const t = r.value;
 
