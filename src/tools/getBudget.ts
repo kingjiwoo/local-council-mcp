@@ -12,6 +12,7 @@ import {
   type Filter,
   type Funding,
   fundingMix,
+  matchingOf,
   type GroupBy,
   type Scope,
   type Totals,
@@ -88,6 +89,63 @@ export function deptLine(f: Filter, rows: { deptName: string }[]): string | unde
   return `조회된 부서(${names.length}곳): ${shown}${names.length > 40 ? " 외" : ""}. 소관과 다르면 departments를 고쳐 다시 조회하세요.`;
 }
 
+const MAX_TREND_YEARS = 10;
+
+/** 연도별 추이. 조건(filter)에 맞는 사업의 해마다 합계 */
+async function trendSection(deps: ServerDeps, region: { lafCd: string; name: string; level: "광역" | "기초" }, filter: Filter, from: number, to: number, mark?: number): Promise<string[]> {
+  const start = Math.max(from, to - MAX_TREND_YEARS + 1);
+  if (start > to) return ["", `추이: trend_from(${from})이 회계연도(${to})보다 늦습니다.`];
+  const years = Array.from({ length: to - start + 1 }, (_, i) => start + i);
+  const data = await Promise.all(years.map((y) => deps.finance.year(region.lafCd, y)));
+  const out = ["", `### 연도별 추이 (${start}~${to})`];
+  if (start > from) out.push("", `최대 ${MAX_TREND_YEARS}년만 보여 ${start}년부터 시작합니다.`);
+  const rowsOut: string[][] = [];
+  const points: { year: number; budget: number }[] = [];
+  const missing: string[] = [];
+  let prev: number | undefined;
+  for (const [i, y] of years.entries()) {
+    const d = data[i]!;
+    if (d.kind !== "ok") {
+      missing.push(`${y}년 ${d.kind === "unavailable" ? `${UNAVAILABLE_PREFIX} [UNCONFIRMED]` : "자료 없음 [NO_DATA]"} (${d.reason})`);
+      rowsOut.push([String(y), "-", "-", "-", "-", "-"]);
+      prev = undefined;
+      continue;
+    }
+    const t = sum(applyFilter(d.rows, filter));
+    points.push({ year: y, budget: t.budget });
+    rowsOut.push([
+      mark === y ? `**${y}** (기준)` : String(y),
+      formatEok(t.budget),
+      prev === undefined || (prev === 0 && t.budget === 0) ? "-" : formatRate(prev ? t.budget / prev - 1 : Infinity),
+      String(t.count),
+      fundingMix(t, region.level),
+      formatYmd(d.asOf),
+    ]);
+    prev = t.budget;
+  }
+  out.push("", table(["연도", "대상 예산", "전년 대비", "사업 수", "재원", "기준일"], rowsOut));
+  if (missing.length) out.push("", "**받지 못한 연도**", ...missing.map((m) => `- ${m}`));
+  if (mark !== undefined) {
+    const before = points.filter((p) => p.year < mark);
+    const after = points.filter((p) => p.year >= mark);
+    const avg = (ps: typeof points) => ps.reduce((s, p) => s + p.budget, 0) / ps.length;
+    if (!before.length || !after.length) {
+      out.push("", `${mark}년 전후를 비교하려면 그 전과 그 뒤 연도가 모두 있어야 합니다. trend_from을 ${mark - 3}처럼 더 이르게 주세요.`);
+    } else {
+      const a = avg(before);
+      const b = avg(after);
+      out.push(
+        "",
+        `${mark}년 전(${before.length}년) 연평균 ${formatEok(a)} → ${mark}년부터(${after.length}년) 연평균 ${formatEok(b)}` +
+          (a > 0 ? ` (${formatRate(b / a - 1)})` : "") +
+          ". 조례 때문에 늘었다고 단정할 수는 없습니다(같은 시기의 국·시비 사업, 사업명 변경, 물가 등이 섞임).",
+      );
+    }
+  }
+  out.push("", "추이는 해마다 같은 조건(사업명 낱말·부서·분야)으로 다시 거른 합계입니다. 사업명이나 부서 이름이 해마다 바뀌면 빠지거나 섞일 수 있습니다.");
+  return out;
+}
+
 export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
     "get_budget",
@@ -99,6 +157,8 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
         "전년 대비 신규·급증(+50% 이상)·급감(-30% 이하)·전년에만 있던 세부사업(1억원 이상)도 함께 뽑습니다.",
         "금액은 최종예산(당초+추경 반영)이며 억원으로 표기합니다. 올해는 가장 최근 기준일(보통 어제) 자료입니다.",
         "항목마다 재원 구성(국비·시도비·자체 비율)을 보여 주고, funding='시도비 포함'이나 '자체만'으로 거를 수 있습니다. 구 예산이 막힌 사업을 시·도비로 추진할 수 있는지 볼 때 씁니다.",
+        "보조사업(국비·시도비가 든 사업)에 묶인 자체 재원(매칭 부담)도 함께 보여 줍니다.",
+        "trend_from을 주면 연도별 추이를, mark_year(조례 시행 연도 등)를 더 주면 그 전후 연평균을 비교합니다. 조례가 예산으로 이어졌는지 볼 때 씁니다.",
         "한계: 확정된 금액만 있습니다. 집행부 원안 대비 의회의 삭감·증액, 당초예산과 추경의 구분, 동(洞) 단위 배분은 알 수 없습니다. 교육청 예산은 범위 밖입니다.",
         "변동은 '확인해 볼 만한 지점'으로만 제시하고 평가하지 마세요. 사업 코드가 바뀐 경우 신규/전년만으로 잘못 잡힐 수 있으니 단정하지 마세요.",
       ].join(" "),
@@ -110,6 +170,18 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
         ...filterInputs,
         top: z.number().int().min(3).max(100).default(15).describe("표에 보일 최대 행 수. 나머지는 '그 밖'으로 합칩니다"),
         compare_prev: z.boolean().default(true).describe("전년과 비교할지"),
+        trend_from: z
+          .number()
+          .int()
+          .min(2016)
+          .optional()
+          .describe("이 연도부터 year까지 연도별 추이(최대 10년). 조례 시행 전후 예산 변화를 볼 때 시행 2~3년 전 연도를 줌"),
+        mark_year: z
+          .number()
+          .int()
+          .min(2016)
+          .optional()
+          .describe("추이에서 기준으로 삼을 연도(예: 조례 제정·시행 연도). 주면 그 전과 그 뒤(그해 포함)의 연평균을 비교"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -188,6 +260,16 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
           : `재원: 국비 ${formatEok(total.natl)}, 자체(시도비) ${formatEok(total.prov + total.local)}, 기타 ${formatEok(total.etc)}`,
         fundingNote(region.level),
       );
+      const m = matchingOf(rows, region.level);
+      if (m.subsidyCount) {
+        const ownName = region.level === "기초" ? "자체(시군구비)" : "자체(시도비)";
+        const subName = region.level === "기초" ? "국비나 시도비가 든 보조사업" : "국비가 든 보조사업";
+        out.push(
+          `매칭 부담: ${subName} ${m.subsidyCount}개(예산 ${formatEok(m.subsidyBudget)})에 ${ownName} ${formatEok(m.matchOwn)}이 들어갑니다. 이 범위 ${ownName} ${formatEok(m.ownTotal)}의 ${formatPct(m.share)}입니다.`,
+        );
+      }
+
+      if (args.trend_from !== undefined) out.push(...(await trendSection(deps, region, filter, args.trend_from, year, args.mark_year)));
 
       if (prevRows) {
         const changes = matchYears(rows, prevRows);
