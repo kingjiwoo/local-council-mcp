@@ -13,6 +13,7 @@ import { registerCompareRegions } from "./tools/compareRegions.js";
 import { registerGetBudget } from "./tools/getBudget.js";
 import { registerGetCommitteeScope } from "./tools/getCommitteeScope.js";
 import { registerGetExecution } from "./tools/getExecution.js";
+import { registerGetOrdinanceText } from "./tools/getOrdinanceText.js";
 import { registerSearchOrdinance } from "./tools/searchOrdinance.js";
 import { registerOrdinanceGap } from "./tools/ordinanceGap.js";
 import { registerResolveRegion } from "./tools/resolveRegion.js";
@@ -37,7 +38,7 @@ export function serverInstructions(hasLaw: boolean): string {
   ...(hasLaw
     ? [
         "상임위 소관으로 보려면 get_committee_scope로 의회 조례의 소관 조문을 확인한 뒤 departments로 조회하고, 어떤 부서를 소관으로 봤는지 밝히세요.",
-        "조례·규칙은 search_ordinance로 찾고(이름 또는 본문 낱말), 여러 자치단체의 조례 유무를 표로 비교할 때는 ordinance_gap을 씁니다. 법률·시행령·판례처럼 이 서버에 없는 자료만 korean-law MCP를 쓰세요.",
+        "조례·규칙은 search_ordinance로 찾고(이름 또는 본문 낱말), 조문 원문은 get_ordinance_text로 읽습니다(담당부서가 나오면 departments로 예산까지 이어 봄). 여러 자치단체의 조례 유무를 표로 비교할 때는 ordinance_gap을 씁니다. 법률·시행령·판례처럼 이 서버에 없는 자료만 korean-law MCP를 쓰세요.",
       ]
     : ["조례·규칙은 korean-law MCP(search_law, ordinance_radar, get_law_system_tree)를 함께 쓰세요."]),
   ].join("\n");
@@ -86,6 +87,7 @@ export function createServer(deps: ServerDeps): McpServer {
     registerGetCommitteeScope(server, deps);
     registerOrdinanceGap(server, deps);
     registerSearchOrdinance(server, deps);
+    registerGetOrdinanceText(server, deps);
   }
   registerResources(server, deps);
   registerPrompts(server, { law: deps.law.hasKey });

@@ -42,6 +42,14 @@ export interface OrdinArticle {
   text: string;
 }
 
+export interface OrdinAnnex {
+  /** 예: "별표 1", "서식 2" */
+  label: string;
+  title: string;
+  /** 첨부 파일 주소(법령정보센터 내려받기, 인증키 없음) */
+  file?: string;
+}
+
 export interface OrdinText {
   seq: string;
   name: string;
@@ -49,6 +57,16 @@ export interface OrdinText {
   promulgated: string;
   effective: string;
   articles: OrdinArticle[];
+  /** 제정, 일부개정, 전부개정 등 */
+  revision?: string;
+  /** 소관 담당부서명. 예: "청년미래과" */
+  department?: string;
+  phone?: string;
+  /** 부칙 원문들 */
+  addenda?: string[];
+  annexes?: OrdinAnnex[];
+  /** 제개정이유 */
+  reason?: string;
 }
 
 export interface LawClientOptions {
@@ -297,6 +315,18 @@ export function parseOrdinanceJson(seq: string, body: string): LawOutcome<OrdinT
     .filter((a) => a["조문여부"] !== "N")
     .map((a) => ({ title: cleanText(String(a["조제목"] ?? "")), text: structureArticle(cleanText(String(a["조내용"] ?? ""))) }))
     .filter((a) => a.text);
+  const addenda = toArray(svc["부칙"] as Record<string, unknown> | Record<string, unknown>[] | undefined)
+    .map((b) => cleanText(String(b?.["부칙내용"] ?? "")))
+    .filter(Boolean);
+  const annexes = toArray((svc["별표"] as { 별표단위?: unknown } | undefined)?.별표단위 as Record<string, string> | Record<string, string>[] | undefined)
+    .map((x) => ({
+      label: `${x["별표구분"] || "별표"} ${Number(x["별표번호"] ?? 0) || ""}${Number(x["별표가지번호"] ?? 0) ? `의${Number(x["별표가지번호"])}` : ""}`.trim(),
+      title: cleanText(String(x["별표제목"] ?? "")),
+      file: x["별표첨부파일명"] || undefined,
+    }))
+    .filter((x) => x.title || x.file);
+  const reason = cleanText(String((svc["제개정이유"] as Record<string, unknown> | undefined)?.["제개정이유내용"] ?? ""));
+  const opt = (v: string | undefined) => (v && v.trim() ? v.trim() : undefined);
   return {
     kind: "ok",
     value: {
@@ -306,6 +336,12 @@ export function parseOrdinanceJson(seq: string, body: string): LawOutcome<OrdinT
       promulgated: info["공포일자"] ?? "",
       effective: info["시행일자"] ?? "",
       articles,
+      revision: opt(info["제개정정보"]),
+      department: opt(info["담당부서명"]),
+      phone: opt(info["전화번호"]),
+      addenda,
+      annexes,
+      reason: opt(reason),
     },
   };
 }
