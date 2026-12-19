@@ -37,7 +37,8 @@ export function parseRateTable(lines: string[]): RateRow[] {
     cur = undefined;
   };
   for (const raw of lines) {
-    const line = raw.trim();
+    // 국가 법령 별표는 바깥 테두리가 굵은 선(┃)이다
+    const line = raw.trim().replace(/^┃|┃$/g, "│");
     if (!line.startsWith("│")) continue;
     const cells = line.split("│").slice(1, -1).map(tidy);
     if (cells.length !== 3) continue;

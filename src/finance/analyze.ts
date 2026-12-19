@@ -250,3 +250,44 @@ export function describeFilter(f: Filter): string {
   if (f.funding && f.funding !== "전체") parts.push(`재원: ${f.funding}`);
   return parts.join(", ");
 }
+
+/**
+ * 보조사업 매칭 부담. 보조사업(기초: 국비나 시도비가 든 사업, 광역: 국비가 든 사업)에 들어간 자체 재원이
+ * 전체 자체 재원에서 차지하는 몫. 자체 재원은 기초는 시군구비, 광역은 시도비(+시군구비 칸).
+ */
+export interface Matching {
+  /** 보조사업 수와 그 예산 */
+  subsidyCount: number;
+  subsidyBudget: number;
+  /** 보조사업에 들어간 자체 재원 */
+  matchOwn: number;
+  /** 전체 자체 재원 */
+  ownTotal: number;
+  /** matchOwn ÷ ownTotal */
+  share: number;
+}
+
+export function ownOf(r: Pick<Totals, "prov" | "local">, level: "광역" | "기초"): number {
+  return level === "기초" ? r.local : r.prov + r.local;
+}
+
+export function isSubsidy(r: Pick<BizRow, "natl" | "prov">, level: "광역" | "기초"): boolean {
+  return level === "기초" ? r.natl > 0 || r.prov > 0 : r.natl > 0;
+}
+
+export function matchingOf(rows: BizRow[], level: "광역" | "기초"): Matching {
+  let subsidyCount = 0;
+  let subsidyBudget = 0;
+  let matchOwn = 0;
+  let ownTotal = 0;
+  for (const r of rows) {
+    const own = Math.max(ownOf(r, level), 0);
+    ownTotal += own;
+    if (isSubsidy(r, level)) {
+      subsidyCount++;
+      subsidyBudget += r.budget;
+      matchOwn += own;
+    }
+  }
+  return { subsidyCount, subsidyBudget, matchOwn, ownTotal, share: ownTotal > 0 ? matchOwn / ownTotal : NaN };
+}
