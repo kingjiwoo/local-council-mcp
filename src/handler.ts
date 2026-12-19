@@ -3,6 +3,7 @@
  * 상태 없는 Streamable HTTP: 요청마다 서버와 전송 계층을 새로 만들고, 데이터 캐시(deps)는 인스턴스 안에서 공유한다.
  */
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { readOwnKeys, withOwnKeys } from "./keys.js";
 import { createServer, defaultDeps, type ServerDeps } from "./mcp-server.js";
 
 let shared: ServerDeps | undefined;
@@ -37,7 +38,8 @@ export async function handleMcp(request: Request, opts: { deps?: ServerDeps; rat
   if (!allow(ip, limit)) {
     return json(429, { jsonrpc: "2.0", error: { code: -32000, message: "요청이 너무 많습니다. 1분 뒤 다시 시도하세요." }, id: null }, { "retry-after": "60" });
   }
-  const server = createServer(opts.deps ?? deps());
+  // 본인 키(헤더 또는 주소 값)가 있으면 이 요청만 그 키로 부른다. 키는 저장하거나 로그에 남기지 않는다
+  const server = createServer(withOwnKeys(opts.deps ?? deps(), readOwnKeys(request.headers, new URL(request.url))));
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   try {
     await server.connect(transport);
