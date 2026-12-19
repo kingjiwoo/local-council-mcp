@@ -30,8 +30,11 @@ async function snapshot(oc?: string) {
         .map((m) => (m.content as { text: string }).text)
         .join("\n")
     : "";
+  const audit = (await c.getPrompt({ name: "audit_briefing", arguments: { region: "도봉구", department: "청년미래과, 복지정책과", topic: "청년" } })).messages
+    .map((m) => (m.content as { text: string }).text)
+    .join("\n");
   await c.close();
-  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check };
+  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check, audit };
 }
 
 describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
@@ -48,6 +51,8 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.prompts).not.toContain("ordinance_budget_check");
     expect(s.prompts).not.toContain("upper_funding_request");
     expect(s.tools).not.toContain("find_funding_basis");
+    expect(s.audit).toContain("departments=['청년미래과', '복지정책과']");
+    expect(s.audit).not.toMatch(/check_ordinance_updates|search_ordinance|소관 조례 이행/);
   });
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
@@ -67,5 +72,8 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.check).toContain("1. search_ordinance(query=주제 핵심 낱말");
     expect(s.check).toContain("keywords=['고립', '은둔']");
     expect(s.check).toContain("get_ordinance_text(seq=찾은 일련번호)");
+    expect(s.audit).toContain("get_execution(region='도봉구', departments=['청년미래과', '복지정책과']");
+    expect(s.audit).toContain("check_ordinance_updates(region='도봉구', query=['청년'])");
+    expect(s.audit).toContain("**소관 조례 이행·정비**");
   });
 });

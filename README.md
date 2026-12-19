@@ -107,6 +107,7 @@ claude mcp add --transport http local-council https://local-council-mcp.vercel.a
 | --- | --- | --- |
 | `speech_evidence` | 구정질문·5분 자유발언 | 핵심 수치 3개, 비교표, 발언 문장 예시, 출처 |
 | `data_request` | 결산 심사·행정사무감사 | 자료요구서 초안(요구 자료, 공개 수치 근거, 소관 부서) |
+| `audit_briefing` | 결산 심사·행정사무감사 | 부서 한 곳의 브리핑 한 장: 예산 증감·집행률·5년 추이, 짚어 볼 지점, 소관 조례 이행·정비 후보, 자료요구 목록, 질의 문장 |
 | `budget_questions` | 본예산·추경 심사 | 질의 포인트, 근거 수치, 질의 문장 |
 | `ordinance_cost_reference` | 조례 발의 | 유사 조례 시행 자치단체의 관련 예산 참고표 (`ordinance_gap`) |
 | `ordinance_budget_check` | 조례 이행 점검 | 조례 조항별 관련 세부사업·예산·집행률 표, 집행부에 확인할 점 (`LAW_OC` 있을 때만) |
