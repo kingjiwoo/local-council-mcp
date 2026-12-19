@@ -44,13 +44,13 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
     const s = await snapshot("x");
-    expect(s.tools).toEqual(["compare_regions", "get_budget", "get_committee_scope", "get_execution", "ordinance_gap", "resolve_region"]);
+    expect(s.tools).toEqual(["compare_regions", "get_budget", "get_committee_scope", "get_execution", "ordinance_gap", "resolve_region", "search_ordinance"]);
     expect(s.instructions).toContain("get_committee_scope");
     expect(s.body).toContain("1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=");
     expect(s.body).toContain("base='도봉구'");
     expect(s.body).toContain("get_committee_scope로 의회 조례의 소관 조문");
     expect(s.instructions).toContain("국가법령정보센터(법제처) 공식 자료");
-    expect(s.instructions).toContain("ordinance_gap으로 찾습니다");
+    expect(s.instructions).toContain("search_ordinance로 찾고");
     expect(s.instructions).not.toContain("조례·규칙 검색은 korean-law");
     expect(s.rules).toContain("웹 검색으로 찾지 않습니다");
   });

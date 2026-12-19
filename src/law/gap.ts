@@ -29,20 +29,28 @@ export interface GapResult {
   byRegion: Map<string, GapStatus>;
 }
 
-export async function ordinanceGap(
+export interface Collected {
+  items: Map<string, OrdinItem>;
+  searches: GapSearch[];
+}
+
+/**
+ * 검색어마다 maxPages쪽(쪽당 100건)까지 받아 일련번호로 합친다.
+ * 첫 검색어 첫 쪽부터 받지 못하면 unavailable, 그 뒤에 끊기면 받은 만큼과 함께 total>fetched로 표시한다.
+ */
+export async function collectOrdinances(
   law: LawClient,
   queries: string[],
-  regions: Region[],
-  kind: keyof typeof ORDIN_KIND = "조례",
-): Promise<{ kind: "ok"; value: GapResult } | { kind: "unavailable"; reason: string }> {
-  const org = commonOrgCode(regions);
+  opts: { knd?: string; org?: string; search?: 1 | 2; maxPages?: number },
+): Promise<{ kind: "ok"; value: Collected } | { kind: "unavailable"; reason: string }> {
   const items = new Map<string, OrdinItem>();
   const searches: GapSearch[] = [];
+  const maxPages = opts.maxPages ?? MAX_PAGES;
   for (const query of queries) {
     let total = 0;
     let fetched = 0;
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const r = await law.searchOrdinance({ query, knd: ORDIN_KIND[kind], display: 100, page, org });
+    for (let page = 1; page <= maxPages; page++) {
+      const r = await law.searchOrdinance({ query, knd: opts.knd, search: opts.search, display: 100, page, org: opts.org });
       if (r.kind === "unavailable") {
         if (page === 1 && !searches.length) return r;
         total = Math.max(total, fetched + 1); // 받지 못한 부분이 있음
@@ -56,6 +64,19 @@ export async function ordinanceGap(
     }
     searches.push({ query, total, fetched });
   }
+  return { kind: "ok", value: { items, searches } };
+}
+
+export async function ordinanceGap(
+  law: LawClient,
+  queries: string[],
+  regions: Region[],
+  kind: keyof typeof ORDIN_KIND = "조례",
+): Promise<{ kind: "ok"; value: GapResult } | { kind: "unavailable"; reason: string }> {
+  const org = commonOrgCode(regions);
+  const c = await collectOrdinances(law, queries, { knd: ORDIN_KIND[kind], org });
+  if (c.kind === "unavailable") return c;
+  const { items, searches } = c.value;
   const incomplete = searches.filter((s) => s.fetched < s.total);
   const byRegion = new Map<string, GapStatus>();
   for (const region of regions) {
