@@ -29,6 +29,49 @@ export interface Filter {
   exclude?: string[];
   /** 설명에 쓸 이름(예: 상임위 소관) */
   label?: string;
+  /** 재원으로 거르기(기초자치단체 기준). 시도비 포함: 시·도 보조가 들어간 사업, 자체만: 국비·시도비 없이 자체 재원만 */
+  funding?: Funding;
+}
+
+export type Funding = "전체" | "국비 포함" | "시도비 포함" | "자체만";
+
+export function fundingMatches(r: Pick<BizRow, "natl" | "prov" | "local" | "etc">, f?: Funding): boolean {
+  switch (f) {
+    case "국비 포함":
+      return r.natl > 0;
+    case "시도비 포함":
+      return r.prov > 0;
+    case "자체만":
+      return r.natl <= 0 && r.prov <= 0 && r.local + r.etc > 0;
+    default:
+      return true;
+  }
+}
+
+/**
+ * 재원 구성 한 줄. 예: "국 42%·시도 18%·구 40%". 비율은 재원 합계 기준(최종예산과 다를 수 있음).
+ * 광역은 시도비가 자체 재원이므로 시도비와 시군구비를 '자체'로 합친다.
+ */
+export function fundingMix(t: { natl: number; prov: number; local: number; etc: number }, level: "광역" | "기초"): string {
+  const parts: [string, number][] =
+    level === "기초"
+      ? [
+          ["국", t.natl],
+          ["시도", t.prov],
+          ["자체", t.local],
+          ["기타", t.etc],
+        ]
+      : [
+          ["국", t.natl],
+          ["자체", t.prov + t.local],
+          ["기타", t.etc],
+        ];
+  const total = parts.reduce((s, [, v]) => s + Math.max(v, 0), 0);
+  if (total <= 0) return "-";
+  return parts
+    .filter(([, v]) => v > 0)
+    .map(([k, v]) => `${k} ${Math.round((v / total) * 100)}%`)
+    .join("·");
 }
 
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -57,6 +100,7 @@ export function applyFilter(rows: BizRow[], f: Filter): BizRow[] {
     const name = squash(r.bizName);
     if (kws.length && !kws.some((k) => name.includes(k))) return false;
     if (exs.some((k) => name.includes(k))) return false;
+    if (!fundingMatches(r, f.funding)) return false;
     return true;
   });
 }
@@ -100,6 +144,12 @@ export function sum(rows: BizRow[]): Totals {
     t.local += r.local;
     t.etc += r.etc;
   }
+  return t;
+}
+
+export function addTotals(list: Totals[]): Totals {
+  const t: Totals = { budget: 0, cash: 0, spent: 0, natl: 0, prov: 0, local: 0, etc: 0, count: 0 };
+  for (const x of list) for (const k of Object.keys(t) as (keyof Totals)[]) t[k] += x[k];
   return t;
 }
 
@@ -197,5 +247,6 @@ export function describeFilter(f: Filter): string {
   else if (f.fieldCodes?.length || f.departments?.length) parts.push("지정한 부서·분야");
   if (f.keywords?.length) parts.push(`사업명에 '${f.keywords.join("', '")}' 포함`);
   if (f.exclude?.length) parts.push(`'${f.exclude.join("', '")}' 제외`);
+  if (f.funding && f.funding !== "전체") parts.push(`재원: ${f.funding}`);
   return parts.join(", ");
 }
