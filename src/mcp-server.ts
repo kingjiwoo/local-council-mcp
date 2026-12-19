@@ -31,7 +31,7 @@ export function serverInstructions(hasLaw: boolean): string {
   `예산·집행${hasLaw ? "·조례" : ""} 질문은 웹 검색보다 이 서버의 도구를 먼저 쓰세요. 도구로 확인하지 못한 내용만 웹 검색으로 보완하고, 웹 검색으로 얻은 내용은 출처를 따로 밝혀 도구 결과와 섞지 마세요.`,
   "특정 주제나 사업(예: 고립·은둔 청년, 청년 월세, 공영주차장)의 예산·집행은 get_budget·get_execution·compare_regions에 keywords=['고립', '은둔']처럼 세부사업명에 들어갈 낱말을 넣어 찾습니다.",
   "응답은 표 → 한두 줄 요약 → 출처와 기준일 순서로 쓰고, 금액은 억원으로 통일합니다.",
-  "도구가 '확인하지 못함'을 돌려주면 '없다'고 말하지 말고 확인하지 못했다고 전하세요.",
+  "도구 결과 맨 앞 라벨을 따르세요. [UNCONFIRMED](확인하지 못함)와 [NO_MATCH](검색에서 찾지 못함)는 '없다'고 말하지 말고 확인하지 못했다고 전합니다. [NO_DATA](해당 데이터 없음)만 그 조건의 자료가 없다고 말할 수 있고, [NEEDS_INPUT]은 사용자에게 되묻습니다.",
   "숫자를 평가하거나 특정 정당·의원에게 유리한 해석을 하지 말고, 확인해 볼 만한 지점으로만 제시하세요.",
   DATA_LIMITS,
   "의원 업무 결과물은 프롬프트(speech_evidence 발언 근거, data_request 자료요구서, budget_questions 질의서, ordinance_cost_reference 조례 비용참고)에서 시작할 수 있습니다. 용어는 council://glossary를 참고하세요.",

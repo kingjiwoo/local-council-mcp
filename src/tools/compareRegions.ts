@@ -6,7 +6,7 @@ import { DATASETS } from "../lofin/datasets.js";
 import type { Region } from "../regions/types.js";
 import { DATA_LIMITS, EMPTY_PREFIX, formatEok, josa, formatPct, formatRate, formatYmd, SOURCE_NAME, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { mapLimit, pickRegion, text } from "./common.js";
+import { mapLimit, notice, pickRegion, text } from "./common.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
 export interface RegionStat {
@@ -51,7 +51,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
     async (args) => {
       // 1) 비교 대상 정하기
       const sel = selectTargets(deps, args);
-      if ("message" in sel) return text(sel.message, true);
+      if ("message" in sel) return notice(sel);
       const { base, targets, basis, caution } = sel;
 
       // 2) 자료 받기
@@ -107,7 +107,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         out.push(
           "",
           "**자료를 받지 못한 곳**",
-          ...failed.map((s) => `- ${s.region.name}: ${s.status === "unavailable" ? UNAVAILABLE_PREFIX : EMPTY_PREFIX} (${s.reason})`),
+          ...failed.map((s) => `- ${s.region.name}: ${s.status === "unavailable" ? `${UNAVAILABLE_PREFIX} [UNCONFIRMED]` : `${EMPTY_PREFIX} [NO_DATA]`} (${s.reason})`),
         );
       }
 

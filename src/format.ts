@@ -38,6 +38,7 @@ export const DATA_LIMITS = [
 
 export const UNAVAILABLE_PREFIX = "확인하지 못함";
 export const EMPTY_PREFIX = "해당 데이터 없음";
+export const NO_MATCH_PREFIX = "찾지 못함";
 
 /** 증감률. 전년이 0이면 "신규" */
 export function formatRate(rate: number): string {
