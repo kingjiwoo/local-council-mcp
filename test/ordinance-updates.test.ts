@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { config } from "../src/config.js";
 import { loadCouncils } from "../src/councils/load.js";
 import { FinanceData } from "../src/finance/data.js";
-import { LawClient, parseLinkXml, type LinkRow, type OrdinItem } from "../src/law/client.js";
+import { LawClient, parseLinkXml, parseOldNewJson, type LinkRow, type OrdinItem } from "../src/law/client.js";
 import { lawOwnOrgCode } from "../src/law/orgs.js";
 import { allPages, findStale } from "../src/law/updates.js";
 import { LofinClient } from "../src/lofin/client.js";
@@ -27,6 +27,20 @@ describe("상위법 개정 뒤 그대로인 자치법규", () => {
     if (r.kind !== "ok") return;
     expect(r.value.total).toBe(380);
     expect(r.value.items[0]).toMatchObject({ ordSeq: "1890273", ordName: "서울특별시 도봉구 가축사육제한에 관한 조례", lawName: "가축분뇨의 관리 및 이용에 관한 법률", lawProm: "20260317", lawEff: "20260918" });
+  });
+
+  it("신구법 비교(실제 응답)에서 바뀐 조를 가린다: (현행과 같음)·(생략)은 바뀐 것으로 보지 않음", () => {
+    const r = parseOldNewJson(fx("oldnew_292991.json"));
+    expect(r).toMatchObject({
+      kind: "ok",
+      value: {
+        name: "자동차관리법 시행규칙",
+        promulgated: "20261217",
+        revision: "일부개정",
+        oldEffective: "20261203",
+        changed: ["제55조(튜닝의 승인대상 및 승인기준 등)", "제55조의3(자동차제작자등의 튜닝 작업 범위)", "제56조의4(안전성확인 대상 튜닝장치 및 안전성확인 기준)", "제56조의5(안전성확인 절차)"],
+      },
+    });
   });
 
   it("상위 법령 공포일이 조례 마지막 공포일보다 늦고 기준일 이후인 것만, 최근 순", () => {
@@ -84,12 +98,13 @@ describe("상위법 개정 뒤 그대로인 자치법규", () => {
         ["12", "서울특별시 도봉구 위원회 조례", "20220101"],
       ]),
       "law:주차장법": lawList("주차장법", "일부개정"),
+      "oldNew:주차장법": fx("oldnew_search_car.xml").replaceAll("자동차관리법 시행규칙", "주차장법"),
       "law:정부조직법": lawList("정부조직법", "타법개정"),
     };
     const lofin = new LofinClient({ apiKey: "k", fetchImpl: fakeHub({}), backoffMs: 0 });
     const d: ServerDeps = {
       lofin,
-      law: new LawClient({ oc: "x", fetchImpl: fakeLaw(search, {}), backoffMs: 0 }),
+      law: new LawClient({ oc: "x", fetchImpl: fakeLaw(search, { "oldNew:292991": fx("oldnew_292991.json") }), backoffMs: 0 }),
       councils: loadCouncils(config.councilsDir),
       regions,
       finance: new FinanceData(lofin, { now: () => NOW }),
@@ -105,5 +120,7 @@ describe("상위법 개정 뒤 그대로인 자치법규", () => {
     expect(t).toMatch(/\| 서울특별시 도봉구 주차장 조례 \| 2022-01-01 \| 주차장법 \| 2026-06-01 \| 2027-01-01 \(시행 예정\) \| 일부개정 \| 11 \|/);
     expect(t).not.toContain("위원회 조례 |");
     expect(t).toContain("상위 법령 시행이 아직 오지 않은 후보 1개");
+    expect(t).toContain("### 최근 개정에서 바뀐 조 (앞쪽 상위 법령 1개)");
+    expect(t).toContain("- **주차장법** (일부개정, 공포 2026-12-17, 시행 2026-12-17): 제55조(튜닝의 승인대상 및 승인기준 등), 제55조의3");
   });
 });
