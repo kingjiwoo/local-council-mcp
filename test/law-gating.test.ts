@@ -33,8 +33,13 @@ async function snapshot(oc?: string) {
   const audit = (await c.getPrompt({ name: "audit_briefing", arguments: { region: "도봉구", department: "청년미래과, 복지정책과", topic: "청년" } })).messages
     .map((m) => (m.content as { text: string }).text)
     .join("\n");
+  const procedure = prompts.some((p) => p.name === "procedure_check")
+    ? (await c.getPrompt({ name: "procedure_check", arguments: { region: "도봉구", situation: "예결위 심사를 거친 예산안을 본회의에서 수정하려 함" } })).messages
+        .map((m) => (m.content as { text: string }).text)
+        .join("\n")
+    : "";
   await c.close();
-  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check, audit };
+  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check, audit, procedure };
 }
 
 describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
@@ -50,6 +55,7 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.instructions).not.toContain("국가법령정보센터");
     expect(s.prompts).not.toContain("ordinance_budget_check");
     expect(s.prompts).not.toContain("upper_funding_request");
+    expect(s.prompts).not.toContain("procedure_check");
     expect(s.tools).not.toContain("find_funding_basis");
     expect(s.audit).toContain("departments=['청년미래과', '복지정책과']");
     expect(s.audit).not.toMatch(/check_ordinance_updates|search_ordinance|소관 조례 이행/);
@@ -75,5 +81,12 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.audit).toContain("get_execution(region='도봉구', departments=['청년미래과', '복지정책과']");
     expect(s.audit).toContain("check_ordinance_updates(region='도봉구', query=['청년'])");
     expect(s.audit).toContain("**소관 조례 이행·정비**");
+    expect(s.prompts).toContain("procedure_check");
+    expect(s.procedure).toContain("판단하지 않고, 쓸 수 있는 절차를 모두 나열합니다");
+    expect(s.procedure).toContain("search_ordinance(regions=['도봉구'], query='의회 회의규칙', kind='전체')");
+    expect(s.procedure).toContain("find=['수정동의', '수정안', '표결', '토론', '공개'], find=['번안', '소관', '예산안']");
+    expect(s.procedure).toContain("지방자치법 제142조 제3항");
+    expect(s.procedure).toContain("조문 내용을 지어내지 마세요");
+    expect(s.procedure).toContain("| 절차 | 요건(예: 재적 1/3 이상 찬성) | 누가 쓸 수 있는지 |");
   });
 });

@@ -129,6 +129,7 @@ claude mcp add --transport http local-council https://local-council-mcp.vercel.a
 | `ordinance_cost_reference` | 조례 발의 | 유사 조례 시행 자치단체의 관련 예산 참고표 (`ordinance_gap`) |
 | `ordinance_budget_check` | 조례 이행 점검 | 조례 조항별 관련 세부사업·예산·집행률 표, 집행부에 확인할 점 (`LAW_OC` 있을 때만) |
 | `upper_funding_request` | 시·도비 요청 | 근거표(광역 조례 조항, 보조율, 선례, 광역 사업, 법률), 요청 경로·시기, 확인할 점 (`LAW_OC` 있을 때만) |
+| `procedure_check` | 의사 절차 점검 | 회의규칙·예결위 조례·기본 조례의 관련 조문 원문, 쓸 수 있는 절차 표(요건·누가·근거 조문), 확인할 점. 판단하지 않고 절차를 모두 나열 (`LAW_OC` 있을 때만) |
 
 예시 결과물(도봉구 실데이터): [발언 근거 패키지](docs/examples/dobong-speech-evidence-youth.md), [자료요구서](docs/examples/dobong-data-request-welfare-2025.md)
 
