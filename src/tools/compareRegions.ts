@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { applyFilter, describeFilter, fundingMix, inScope, sum } from "../finance/analyze.js";
+import { applyFilter, describeFilter, fundingMix, inScope, matchingOf, ownOf, sum } from "../finance/analyze.js";
 import type { YearData } from "../finance/data.js";
 import { DATASETS } from "../lofin/datasets.js";
 import type { Region } from "../regions/types.js";
@@ -28,14 +28,29 @@ export interface RegionStat {
   mix: string;
   /** 시도비가 들어간 대상 사업(시도비 많은 순) */
   provBiz: { name: string; dept: string; budget: number; prov: number; mix: string }[];
+  /** 대상 사업의 국비 합계, 자체 재원 합계 */
+  natl: number;
+  own: number;
+  /** 보조사업에 들어간 자체 재원(매칭)과 그 비중 */
+  matchOwn: number;
+  matchShare: number;
+  /** 국비가 들어간 대상 사업(국비 많은 순) */
+  natlBiz: { name: string; dept: string; budget: number; natl: number; mix: string }[];
 }
 
-const SORT_KEYS = ["비중", "금액", "1인당", "증감률", "시도비 비율"] as const;
+const SORT_KEYS = ["비중", "금액", "1인당", "증감률", "시도비 비율", "국비 비율", "시도비 1인당", "매칭 비중"] as const;
 
 /** 재원 합계 중 시도비 비율 */
 export function provShare(s: Pick<RegionStat, "prov" | "fundTotal">): number {
   return s.fundTotal > 0 ? s.prov / s.fundTotal : NaN;
 }
+
+/** 재원 합계 중 국비 비율 */
+export function natlShare(s: Pick<RegionStat, "natl" | "fundTotal">): number {
+  return s.fundTotal > 0 ? s.natl / s.fundTotal : NaN;
+}
+
+const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
 
 export function registerCompareRegions(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -46,7 +61,8 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         "여러 자치단체의 같은 분야·부문·사업 예산을 나란히 비교합니다. 금액, 전체 예산 중 비중, 주민 1인당 금액, 전년 대비 증감률과 순위를 표로 돌려줍니다.",
         "비교 대상은 regions로 직접 주거나, base를 주고 group으로 고릅니다: 'peers'(인구가 비슷한 유사 자치단체, 기본), 'province_all'(같은 광역의 모든 기초, 예: 서울 25개 구).",
         "주제(청년, 돌봄, 주차 등)는 keywords로 세부사업명을 검색합니다. 사업명 기준이라 이름이 다른 사업은 빠지거나 섞일 수 있으니 결과에 그 한계를 밝히세요.",
-        "기초자치단체끼리 비교하면 시도비 금액·비율과, 같은 주제 사업에 시도비를 받은 곳의 사업 목록(선례)도 보여 줍니다. 구 예산이 막힌 사업을 시·도비로 요청할 근거를 찾을 때 keywords와 함께 씁니다.",
+        "기초자치단체끼리 비교하면 시도비 금액·비율과, 같은 주제 사업에 시도비를 받은 곳의 사업 목록(선례)도 보여 줍니다. 구 예산이 막힌 사업을 시·도비로 요청할 근거를 찾을 때 keywords와 함께 씁니다. precedent='국비'면 국비를 받은 사업 목록을 보여 줍니다.",
+        "view='재원'은 국비·시도비·주민 1인당 시도비·자체 재원과 매칭 부담(국비·시도비 보조사업에 묶인 자체 재원의 비중)을 나란히 봅니다. 시의원이 자치구별 시비 배분을 비교하거나, 구의원이 보조사업 매칭 때문에 자체 사업 여력이 얼마나 줄었는지 볼 때 씁니다.",
         "광역과 기초를 섞어 비교하지 마세요. 순위는 사실로만 전하고 우열을 평가하지 마세요.",
         DATA_LIMITS,
       ].join(" "),
@@ -58,6 +74,8 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         year: z.number().int().min(2016).optional().describe("회계연도. 생략하면 올해"),
         ...filterInputs,
         sort_by: z.enum(SORT_KEYS).default("비중"),
+        view: z.enum(["기본", "재원"]).default("기본").describe("표 모양. '재원'은 국비·시도비·1인당 시도비·자체·매칭 부담 열"),
+        precedent: z.enum(["시도비", "국비"]).default("시도비").describe("선례 목록에 보일 재원"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -88,7 +106,13 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
                 ? s.rate
                 : args.sort_by === "시도비 비율"
                   ? provShare(s)
-                  : s.share;
+                  : args.sort_by === "국비 비율"
+                    ? natlShare(s)
+                    : args.sort_by === "시도비 1인당"
+                      ? s.prov / s.region.population
+                      : args.sort_by === "매칭 비중"
+                        ? s.matchShare
+                        : s.share;
         return v === undefined || Number.isNaN(v) ? -Infinity : v;
       };
       const locals = ok.length > 0 && ok.every((s) => s.region.level === "기초");
@@ -101,7 +125,34 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
       const asOfs = [...new Set(ok.map((s) => s.asOf!))].sort();
       if (asOfs.length) out.push(`- 기준일: ${asOfs.length === 1 ? formatYmd(asOfs[0]!) : `${formatYmd(asOfs[0]!)} ~ ${formatYmd(asOfs.at(-1)!)}`}`);
 
-      if (ok.length) {
+      if (ok.length && args.view === "재원") {
+        const ownName = locals ? "자체(시군구비)" : "자체";
+        out.push(
+          "",
+          table(
+            ["순위", "자치단체", "대상 예산", "국비", ...(locals ? ["시도비", "주민 1인당 시도비"] : []), ownName, "보조사업 매칭", "매칭 비중", "재원"],
+            ok.map((s, i) => [
+              String(i + 1),
+              base && s.region.lafCd === base.lafCd ? `**${s.region.name}**` : s.region.name,
+              formatEok(s.target),
+              formatEok(s.natl),
+              ...(locals ? [formatEok(s.prov), won(s.prov / s.region.population)] : []),
+              formatEok(s.own),
+              formatEok(s.matchOwn),
+              formatPct(s.matchShare),
+              s.mix,
+            ]),
+          ),
+        );
+        const b = base ? ok.findIndex((s) => s.region.lafCd === base!.lafCd) : -1;
+        if (b >= 0) out.push("", `${josa(base!.name, "은", "는")} ${args.sort_by} 기준 ${ok.length}곳 중 ${b + 1}위입니다.`);
+        out.push(
+          "",
+          locals
+            ? "매칭 비중 = 국비나 시도비가 든 보조사업에 들어간 자체(시군구비) ÷ 대상 사업의 자체 재원 전체. 높을수록 자체 재원이 보조사업 매칭에 묶여 있다는 뜻입니다(재원 합계 기준)."
+            : "매칭 비중 = 국비가 든 보조사업에 들어간 자체 재원 ÷ 대상 사업의 자체 재원 전체(재원 합계 기준).",
+        );
+      } else if (ok.length) {
         out.push(
           "",
           table(
@@ -129,7 +180,28 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
         if (b >= 0) summary.push(`${josa(base!.name, "은", "는")} ${args.sort_by} 기준 ${ok.length}곳 중 ${b + 1}위입니다.`);
         out.push("", summary.join(" "));
       }
-      if (locals) {
+      if (args.precedent === "국비") {
+        const withNatl = ok.filter((s) => s.natlBiz.length);
+        const biz = withNatl.flatMap((s) => s.natlBiz.map((b) => ({ ...b, region: s.region }))).sort((a, b) => b.natl - a.natl);
+        out.push("", "### 국비를 받은 대상 사업 (선례)", "");
+        if (!biz.length) out.push("비교 대상 중 조건에 맞는 사업에 국비가 들어간 곳이 없습니다(사업명 기준 검색이라 이름이 다른 사업은 빠졌을 수 있음).");
+        else {
+          out.push(
+            `비교 대상 ${ok.length}곳 중 ${withNatl.length}곳이 조건에 맞는 사업에 국비를 받았습니다.`,
+            "",
+            table(
+              ["자치단체", "세부사업", "부서", "예산", "국비", "재원"],
+              biz.slice(0, 20).map((b) => [b.region.name, b.name, b.dept, formatEok(b.budget), formatEok(b.natl), b.mix]),
+            ),
+          );
+          if (biz.length > 20) out.push("", `${biz.length}건 중 국비 많은 20건만 보였습니다.`);
+          if (base && !withNatl.some((s) => s.region.lafCd === base.lafCd)) out.push("", `${josa(base.name, "은", "는")} 조건에 맞는 사업에 국비가 들어간 것이 없습니다.`);
+          out.push(
+            "",
+            "국비는 중앙부처의 국고보조사업(공모, 지정 등)으로 들어옵니다. 어떤 부처 사업인지와 기준보조율은 find_funding_basis(국고보조 기준보조율)와 해당 부처 공모 안내로 확인하세요.",
+          );
+        }
+      } else if (locals) {
         const withProv = ok.filter((s) => s.provBiz.length);
         const biz = withProv
           .flatMap((s) => s.provBiz.map((b) => ({ ...b, region: s.region })))
@@ -179,13 +251,14 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
 }
 
 export function statOf(region: Region, cur: YearData, prev: YearData, filter: ReturnType<typeof toFilter>): RegionStat {
-  const base = { region, target: 0, total: 0, share: NaN, perCapita: NaN, count: 0, prov: 0, fundTotal: 0, mix: "-", provBiz: [] };
+  const base = { region, target: 0, total: 0, share: NaN, perCapita: NaN, count: 0, prov: 0, fundTotal: 0, mix: "-", provBiz: [], natl: 0, own: 0, matchOwn: 0, matchShare: NaN, natlBiz: [] };
   if (cur.kind !== "ok") return { ...base, status: cur.kind, reason: cur.reason };
   const rows = applyFilter(cur.rows, filter);
   const t = sum(rows);
   const target = t.budget;
   const total = sum(cur.rows.filter((r) => inScope(r.acctType, filter.scope))).budget;
   const prevTarget = prev.kind === "ok" ? sum(applyFilter(prev.rows, filter)).budget : undefined;
+  const m = matchingOf(rows, region.level);
   return {
     region,
     status: "ok",
@@ -204,6 +277,14 @@ export function statOf(region: Region, cur: YearData, prev: YearData, filter: Re
       .filter((r) => r.prov > 0)
       .sort((a, b) => b.prov - a.prov)
       .map((r) => ({ name: r.bizName, dept: r.deptName, budget: r.budget, prov: r.prov, mix: fundingMix(r, region.level) })),
+    natl: t.natl,
+    own: ownOf(t, region.level),
+    matchOwn: m.matchOwn,
+    matchShare: m.share,
+    natlBiz: rows
+      .filter((r) => r.natl > 0)
+      .sort((a, b) => b.natl - a.natl)
+      .map((r) => ({ name: r.bizName, dept: r.deptName, budget: r.budget, natl: r.natl, mix: fundingMix(r, region.level) })),
   };
 }
 
