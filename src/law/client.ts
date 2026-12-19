@@ -55,6 +55,20 @@ export interface LawItem {
   kind: string;
   ministry: string;
   effective: string;
+  promulgated?: string;
+  /** 최신 개정의 구분: 일부개정, 전부개정, 타법개정, 제정 등 */
+  revision?: string;
+}
+
+/** 연계 목록 한 줄. 공포·시행일은 상위 법령의 것(2026-12-20 확인: 가축분뇨법 2026-03-17, 법률 제21462호) */
+export interface LinkRow {
+  ordSeq: string;
+  ordName: string;
+  ordKind: string;
+  lawName: string;
+  lawId: string;
+  lawProm: string;
+  lawEff: string;
 }
 
 export interface OrdinArticle {
@@ -155,19 +169,24 @@ export class LawClient {
 
   /** 자치법규 목록 검색. search=2는 본문 검색 */
   async searchOrdinance(p: {
-    query: string;
+    /** 비우면 조건(org·sborg)에 맞는 전체 */
+    query?: string;
     knd?: string;
     search?: 1 | 2;
     display?: number;
     page?: number;
     /** 광역 기관코드(행정표준코드). 주면 그 광역과 소속 기초만 */
     org?: string;
+    /** 기초(또는 광역 자신) 기관코드. org와 함께 주면 그 자치단체의 자치법규만 */
+    sborg?: string;
   }): Promise<LawOutcome<{ total: number; items: OrdinItem[] }>> {
-    const params = new URLSearchParams({ target: "ordin", type: "XML", query: p.query, display: String(p.display ?? 100) });
+    const params = new URLSearchParams({ target: "ordin", type: "XML", display: String(p.display ?? 100) });
+    if (p.query) params.set("query", p.query);
     if (p.knd) params.set("knd", p.knd);
     if (p.search === 2) params.set("search", "2");
     if (p.page && p.page > 1) params.set("page", String(p.page));
     if (p.org) params.set("org", p.org);
+    if (p.sborg) params.set("sborg", p.sborg);
     return this.cached(`s:${params}`, SEARCH_TTL, "lawSearch.do", async () => {
       const r = await this.get("lawSearch.do", params);
       if (r.kind !== "ok") return r;
@@ -182,6 +201,17 @@ export class LawClient {
       const r = await this.get("lawService.do", params);
       if (r.kind !== "ok") return r;
       return parseOrdinanceJson(seq, r.value);
+    });
+  }
+
+  /** 법령-자치법규 연계 목록: 한 자치단체(기관코드)의 자치법규와 그 상위 법령, 상위 법령의 최신 공포·시행일 */
+  async linkedLaws(p: { org: string; page?: number; display?: number }): Promise<LawOutcome<{ total: number; items: LinkRow[] }>> {
+    const params = new URLSearchParams({ target: "lnkOrg", type: "XML", org: p.org, display: String(p.display ?? 100) });
+    if (p.page && p.page > 1) params.set("page", String(p.page));
+    return this.cached(`l:${params}`, SEARCH_TTL, "lawSearch.do", async () => {
+      const r = await this.get("lawSearch.do", params);
+      if (r.kind !== "ok") return r;
+      return parseLinkXml(r.value);
     });
   }
 
@@ -436,7 +466,15 @@ export function parseLawSearchXml(xml: string): LawOutcome<{ total: number; item
     const b = m[1]!;
     const seq = tag(b, "법령일련번호");
     if (!seq || tag(b, "현행연혁코드").replace("현행", "") !== "") continue; // 현행만
-    items.push({ seq, name: tag(b, "법령명한글"), kind: tag(b, "법령구분명"), ministry: tag(b, "소관부처명"), effective: tag(b, "시행일자") });
+    items.push({
+      seq,
+      name: tag(b, "법령명한글"),
+      kind: tag(b, "법령구분명"),
+      ministry: tag(b, "소관부처명"),
+      effective: tag(b, "시행일자"),
+      promulgated: tag(b, "공포일자") || undefined,
+      revision: tag(b, "제개정구분명") || undefined,
+    });
   }
   if (!items.length) return { kind: "empty" };
   return { kind: "ok", value: { total: total || items.length, items } };
@@ -502,4 +540,26 @@ export function parseLawJson(seq: string, body: string): LawOutcome<OrdinText> {
       annexes,
     },
   };
+}
+
+export function parseLinkXml(xml: string): LawOutcome<{ total: number; items: LinkRow[] }> {
+  if (!/<lnkOrgSearch[\s>]/.test(xml)) return unavailable("law", "FORMAT", "법령-자치법규 연계 목록 형식이 아닙니다");
+  const total = Number(tag(xml, "totalCnt") || 0);
+  const items: LinkRow[] = [];
+  for (const m of xml.matchAll(/<law(?:\s[^>]*)?>([\s\S]*?)<\/law>/g)) {
+    const b = m[1]!;
+    const ordSeq = tag(b, "자치법규일련번호");
+    if (!ordSeq) continue;
+    items.push({
+      ordSeq,
+      ordName: tag(b, "자치법규명"),
+      ordKind: tag(b, "자치법규종류"),
+      lawName: tag(b, "법령명한글"),
+      lawId: tag(b, "법령ID"),
+      lawProm: tag(b, "공포일자"),
+      lawEff: tag(b, "시행일자"),
+    });
+  }
+  if (!items.length) return { kind: "empty" };
+  return { kind: "ok", value: { total: total || items.length, items } };
 }

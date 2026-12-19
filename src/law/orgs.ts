@@ -7,6 +7,8 @@
  * - 광주광역시·전라남도는 법령정보센터에서 '전남광주통합특별시'로 바뀌어 있고(옛 광역은 '(구)광주광역시'),
  *   지방재정365는 아직 나눠 쓴다. 통합특별시 기관코드는 확인하지 못해 org 없이 전국 검색한다.
  */
+import { readFileSync } from "node:fs";
+import { config } from "../config.js";
 import type { Region } from "../regions/types.js";
 
 /** 지방재정365 광역 코드 → 법령정보센터 광역 기관코드 */
@@ -57,4 +59,22 @@ export function isOrgOf(region: Region, org: string): boolean {
 export function commonOrgCode(regions: Region[]): string | undefined {
   const codes = new Set(regions.map(lawOrgCode));
   return codes.size === 1 ? [...codes][0] : undefined;
+}
+
+let localCodes: Record<string, string> | undefined;
+
+/**
+ * 자치단체 자신의 법령정보센터 기관코드. 광역은 위 표, 기초는 data/law-orgs.json(2026-12-20 실제 호출로 맞춤).
+ * 법령-자치법규 연계 목록(lnkOrg)과 한 자치단체의 자치법규 전체(org=광역&sborg=기초)에 쓴다. 모르면 undefined
+ */
+export function lawOwnOrgCode(region: Region): string | undefined {
+  if (region.level === "광역") return PROVINCE_ORG[region.lafCd];
+  if (!localCodes) {
+    try {
+      localCodes = (JSON.parse(readFileSync(config.lawOrgsPath, "utf8")) as { locals: Record<string, string> }).locals;
+    } catch {
+      localCodes = {};
+    }
+  }
+  return localCodes[region.lafCd];
 }
