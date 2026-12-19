@@ -114,3 +114,51 @@ describe("같은 요청 묶기", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("여러 쪽 동시 받기", () => {
+  const page = (rows: unknown[], total: number) =>
+    new Response(JSON.stringify({ QWGJK: [{ head: [{ list_total_count: total }, { RESULT: { CODE: "INFO-000", MESSAGE: "" } }] }, { row: rows }] }));
+
+  it("첫 쪽 뒤 나머지를 동시에 받고, 쪽 순서대로 합친다", async () => {
+    let now = 0;
+    let peak = 0;
+    const seen: number[] = [];
+    const f = (async (u: URL | string) => {
+      const p = Number(new URL(String(u)).searchParams.get("pIndex"));
+      seen.push(p);
+      now++;
+      peak = Math.max(peak, now);
+      await new Promise((r) => setTimeout(r, p === 2 ? 30 : 5)); // 2쪽이 가장 늦게 옴
+      now--;
+      const n = p < 4 ? 2 : 1;
+      return page(Array.from({ length: n }, (_, i) => ({ id: `${p}-${i}` })), 7);
+    }) as unknown as typeof fetch;
+    const r = await new LofinClient({ apiKey: "k", fetchImpl: f, backoffMs: 0 }).fetchAll("QWGJK", { fyr: 2025 }, { pageSize: 2 });
+    expect(r.kind).toBe("ok");
+    if (r.kind !== "ok") return;
+    expect(r.rows.map((x) => x.id)).toEqual(["1-0", "1-1", "2-0", "2-1", "3-0", "3-1", "4-0"]);
+    expect(peak).toBeGreaterThan(1);
+    expect(new Set(seen)).toEqual(new Set([1, 2, 3, 4]));
+  });
+
+  it("쪽이 너무 많으면 더 부르지 않고 TOO_MANY_PAGES", async () => {
+    let calls = 0;
+    const f = (async () => {
+      calls++;
+      return page([{ a: 1 }, { a: 2 }], 1000);
+    }) as unknown as typeof fetch;
+    const r = await new LofinClient({ apiKey: "k", fetchImpl: f, backoffMs: 0 }).fetchAll("QWGJK", { fyr: 2021 }, { pageSize: 2, maxPages: 5 });
+    expect(r).toMatchObject({ code: "TOO_MANY_PAGES" });
+    expect(calls).toBe(1);
+  });
+
+  it("한 쪽이라도 못 받으면 확인하지 못함", async () => {
+    const f = (async (u: URL | string) => {
+      const p = Number(new URL(String(u)).searchParams.get("pIndex"));
+      if (p === 3) return new Response(JSON.stringify({ RESULT: { CODE: "ERROR-300", MESSAGE: "x" } }));
+      return page([{ a: p }, { a: p }], 8);
+    }) as unknown as typeof fetch;
+    const r = await new LofinClient({ apiKey: "k", fetchImpl: f, backoffMs: 0 }).fetchAll("QWGJK", { fyr: 2020 }, { pageSize: 2 });
+    expect(r).toMatchObject({ kind: "unavailable", code: "ERROR-300" });
+  });
+});
