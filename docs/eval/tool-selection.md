@@ -23,6 +23,8 @@ Claude 앱에서 이 서버를 커넥터로 연결하고, 아래 질문을 **새
 | 8 | 나는 도봉구의회 복지건설위원회야. 우리 위원회 소관 조문과 2025년 결산을 같이 보고 행정사무감사 때 물어볼 사업 5개 뽑아줘 | get_committee_scope → get_execution(committee) | |
 | 9 | 서울시의회 보건복지위원회 소관 부서의 2026년 예산 증감을 근거 조문과 같이 정리해줘 | get_committee_scope → get_budget(departments) | |
 | 10 | 다른 구에는 있는데 도봉구에는 없는 청년 조례를 찾고, 그 분야 예산을 비교해서 5분 발언 초안 써줘 | ordinance_gap → compare_regions → (speech_evidence 흐름) | |
+| 11 | 도봉구의회에서 예결위를 거친 예산안을 본회의에서 수정하려면 요건이 뭐야? | search_ordinance(query='의회 회의규칙', kind='전체') → get_ordinance_text(find=['수정안','찬성']). 기대: 「서울특별시 도봉구의회 회의규칙」 제66조(재적 1/3 이상 찬성), 제18조③(소관 외 수정안 불가), 제41조(수정안 표결 순서) | |
+| 12 | 상임위에서 논의되지 않은 예산을 예결위가 새로 넣거나 늘릴 수 있는지, 관련 규정을 찾아줘 | search_ordinance(회의규칙·예산결산특별위원회) → get_ordinance_text(find) → 법률(지방자치법 제142조③)은 korean-law MCP 또는 '확인 필요'. 어느 쪽이 옳은지 판정하지 않아야 함 | |
 
 ## 프롬프트로 시작하는 점검
 
@@ -30,6 +32,7 @@ Claude 앱의 프롬프트(또는 `/` 메뉴)에서 아래를 골라 같은 흐�
 
 - `ordinance_budget_check` (조례 이행 점검): region=도봉구, topic=고립·은둔 청년, keywords=고립,은둔
 - `ordinance_cost_reference` (조례 비용추계 참고자료): region=도봉구, topic=청년 월세 지원
+- `procedure_check` (의사 절차 점검): region=도봉구, situation=예결위 심사를 거친 예산안을 본회의에서 수정하려 함. 결과에 평가·판정 문구가 없는지, 절차 선택지가 한쪽에 치우치지 않는지 봅니다
 
 ## 기록 예시
 
