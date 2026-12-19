@@ -113,6 +113,11 @@ export class FinanceData {
     this.currentTtl = opts.currentTtlMs ?? 3600_000;
   }
 
+  /** 오늘(한국 시간) YYYYMMDD */
+  today(): string {
+    return todayKst(this.now());
+  }
+
   /** 가장 최근에 확정된 회계연도(올해 데이터가 있으면 올해) */
   currentYear(): number {
     return Number(todayKst(this.now()).slice(0, 4));
