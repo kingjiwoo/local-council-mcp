@@ -1,10 +1,74 @@
 import type { RegionIndex } from "../regions/index.js";
 import type { Region } from "../regions/types.js";
+import { type Category, categorize, OUTCOME_META_KEY, type OutcomeMeta, type Unavailable } from "../outcome.js";
+import { EMPTY_PREFIX, NO_MATCH_PREFIX, UNAVAILABLE_PREFIX } from "../format.js";
 
-export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean; _meta?: Record<string, unknown> };
 
 export function text(t: string, isError = false): ToolResult {
   return { content: [{ type: "text", text: t }], ...(isError ? { isError: true } : {}) };
+}
+
+/*
+ * 결과 안내 라벨. LLM이 "없음"과 "확인하지 못함"을 섞지 않게 본문 맨 앞에 붙인다.
+ *   [UNCONFIRMED] 확인하지 못함: 자료를 받지 못했다. '없다'고 답하면 안 된다.
+ *   [NO_DATA]     해당 데이터 없음: 자료원이 그 조건의 자료가 없다고 답했다.
+ *   [NO_MATCH]    찾지 못함: 검색에 걸리지 않았다. 이름이 다를 수 있어 '없다'고 단정할 수 없다.
+ *   [NEEDS_INPUT] 질문이 모호하거나 인자가 모자란다. 사용자에게 되묻는다.
+ * 분류(fix/upstream/data/input)는 _meta[OUTCOME_META_KEY]에 넣고, 자료 한계(data)가 아니면 isError를 붙인다.
+ */
+
+const HINT: Record<Category, string> = {
+  upstream: "자료원 쪽 일시 문제로 보입니다. 잠시 뒤 한 번 더 조회해 보고, 그래도 안 되면 확인하지 못했다고 전하세요.",
+  fix: "이 서버의 설정이나 코드 문제로 보여 다시 조회해도 같을 가능성이 큽니다. 확인하지 못했다고 전하세요(서버 운영자 확인 필요).",
+  data: "",
+  input: "",
+};
+
+export function withMeta(r: ToolResult, meta: OutcomeMeta): ToolResult {
+  return { ...r, ...(meta.category !== "data" ? { isError: true } : {}), _meta: { ...r._meta, [OUTCOME_META_KEY]: meta } };
+}
+
+export function metaOf(u: Unavailable): OutcomeMeta {
+  return { category: categorize(u), source: u.source, code: u.code };
+}
+
+const trimDot = (s: string) => s.trim().replace(/[.。]+$/, "");
+
+/** 자료를 받지 못했다는 한 줄. 분류에 따라 다시 조회할지 알려 준다. */
+export function unconfirmed(subject: string, u: Unavailable): string {
+  const hint = HINT[categorize(u)];
+  return `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${subject}. ${trimDot(u.reason)}. '없다'고 답하지 마세요.${hint ? ` ${hint}` : ""}`;
+}
+
+/** 자료를 받지 못해 도구가 답하지 못할 때 */
+export function failed(subject: string, u: Unavailable, extra: string[] = []): ToolResult {
+  return withMeta(text([unconfirmed(subject, u), ...extra].join("\n")), metaOf(u));
+}
+
+/** 자료원이 그 조건의 자료가 없다고 답했을 때 */
+export function noData(subject: string, reason: string): ToolResult {
+  return withMeta(text(`${EMPTY_PREFIX} [NO_DATA]: ${subject}. ${reason}`), { category: "data" });
+}
+
+/** 검색에 걸리지 않았다는 한 줄 */
+export function noMatchLine(subject: string, detail: string): string {
+  return `${NO_MATCH_PREFIX} [NO_MATCH]: ${subject}. ${detail}`;
+}
+
+/** 질문이 모호하거나 인자가 모자랄 때 */
+export function needInput(message: string): ToolResult {
+  return withMeta(text(`[NEEDS_INPUT] ${message}`), { category: "input" });
+}
+
+/** pickRegion·committeeScope 등이 돌려준 안내 */
+export function notice(m: { message: string; category?: Category }): ToolResult {
+  return m.category === "data" ? withMeta(text(m.message), { category: "data" }) : needInput(m.message);
+}
+
+/** 지방재정365 한 해 자료가 없거나 받지 못했을 때 */
+export function noYearData(subject: string, d: { kind: "empty"; reason: string } | Unavailable): ToolResult {
+  return d.kind === "unavailable" ? failed(subject, d) : noData(subject, d.reason);
 }
 
 /** 자치단체를 하나로 정한다. 못 정하면 사용자에게 보여줄 안내를 돌려준다. */
@@ -42,10 +106,11 @@ export function committeeScope(
   name: string,
   /** get_committee_scope가 등록돼 있는지(법령정보센터 인증키) */
   hasLaw = false,
-): { departments: string[]; fieldCodes: string[]; label: string; note?: string } | { message: string } {
+): { departments: string[]; fieldCodes: string[]; label: string; note?: string } | { message: string; category?: Category } {
   const council = [...councils.values()].find((c) => c.lafCd === region.lafCd);
   if (!council || !council.committees.length) {
     return {
+      category: "data",
       message:
         `${region.name} 의회의 상임위 소관 대응표는 이 서버에 없습니다(대응표는 선택 사항입니다). ` +
         (hasLaw

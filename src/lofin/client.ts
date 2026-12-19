@@ -10,6 +10,9 @@
  * "없음"과 "확인하지 못함"을 섞으면 LLM이 없는 사실을 단정하게 되므로 반드시 구분한다.
  */
 
+import { reportUnavailable } from "../log.js";
+import { type Unavailable, unavailable } from "../outcome.js";
+
 export const LOFIN_HUB = "https://www.lofin365.go.kr/lf/hub";
 export const MAX_PAGE_SIZE = 1000;
 
@@ -18,7 +21,7 @@ export type Row = Record<string, string | number | null>;
 export type FetchOutcome =
   | { kind: "ok"; rows: Row[]; total: number }
   | { kind: "empty" }
-  | { kind: "unavailable"; reason: string; code?: string };
+  | Unavailable;
 
 export interface LofinClientOptions {
   apiKey?: string;
@@ -66,6 +69,15 @@ export class LofinClient {
     params: Record<string, string | number>,
     opts: { dedupKeys?: string[]; maxPages?: number; pageSize?: number } = {},
   ): Promise<FetchOutcome> {
+    const out = await this.fetchAllPages(dataset, params, opts);
+    return out.kind === "unavailable" ? reportUnavailable(out, dataset) : out;
+  }
+
+  private async fetchAllPages(
+    dataset: string,
+    params: Record<string, string | number>,
+    opts: { dedupKeys?: string[]; maxPages?: number; pageSize?: number },
+  ): Promise<FetchOutcome> {
     const pageSize = Math.min(opts.pageSize ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE);
     const maxPages = opts.maxPages ?? 50;
     const rows: Row[] = [];
@@ -82,19 +94,15 @@ export class LofinClient {
       rows.push(...outcome.rows);
       // 인증키가 없으면 허브는 표본 5건만 준다. 이때 전체를 받았다고 착각하지 않게 막는다.
       if (!this.hasKey && rows.length < total) {
-        return {
-          kind: "unavailable",
-          code: "NO_KEY",
-          reason: `인증키가 없어 전체 ${total}건 중 표본 ${rows.length}건만 받았습니다. 서버에 LOFIN365_API_KEY를 설정해야 합니다.`,
-        };
+        return unavailable(
+          "lofin",
+          "NO_KEY",
+          `인증키가 없어 전체 ${total}건 중 표본 ${rows.length}건만 받았습니다. 서버에 LOFIN365_API_KEY를 설정해야 합니다.`,
+        );
       }
       if (outcome.rows.length < pageSize || rows.length >= total) break;
       if (page === maxPages && rows.length < total) {
-        return {
-          kind: "unavailable",
-          code: "TOO_MANY_PAGES",
-          reason: `결과가 너무 많아(${total}건) 일부만 받았습니다. 조회 범위를 좁혀야 합니다.`,
-        };
+        return unavailable("lofin", "TOO_MANY_PAGES", `결과가 너무 많아(${total}건) 일부만 받았습니다. 조회 범위를 좁혀야 합니다.`);
       }
     }
 
@@ -105,7 +113,7 @@ export class LofinClient {
   /** 조건에 맞는 전체 건수만 확인한다(행 1건만 받음). 기준일 탐색에 쓴다. */
   async count(dataset: string, params: Record<string, string | number>): Promise<FetchOutcome> {
     const { outcome } = await this.fetchPage(dataset, params, 1, 1);
-    return outcome;
+    return outcome.kind === "unavailable" ? reportUnavailable(outcome, dataset) : outcome;
   }
 
   private async fetchPage(
@@ -122,6 +130,8 @@ export class LofinClient {
     if (this.apiKey) url.searchParams.set("Key", this.apiKey);
 
     let lastError = "알 수 없는 오류";
+    let lastCode = "NETWORK";
+    let lastStatus: number | undefined;
     for (let attempt = 0; attempt < this.retries; attempt++) {
       if (attempt > 0 && this.backoffMs > 0) await sleep(this.backoffMs * attempt);
       try {
@@ -131,17 +141,21 @@ export class LofinClient {
         });
         if (!res.ok) {
           lastError = `HTTP ${res.status}`;
+          lastCode = "HTTP";
+          lastStatus = res.status;
           if (res.status >= 500) continue;
-          return { outcome: { kind: "unavailable", reason: lastError } };
+          return { outcome: unavailable("lofin", "HTTP", lastError, res.status) };
         }
         const body: unknown = await res.json();
         return { outcome: parseHubResponse(dataset, body) };
       } catch (e) {
         lastError = e instanceof Error ? e.message : String(e);
+        lastCode = "NETWORK";
+        lastStatus = undefined;
       }
     }
     return {
-      outcome: { kind: "unavailable", reason: `지방재정365 응답을 받지 못했습니다 (${lastError}).` },
+      outcome: unavailable("lofin", lastCode, `지방재정365 응답을 받지 못했습니다 (${lastError}).`, lastStatus),
     };
   }
 }
@@ -155,7 +169,7 @@ export function parseHubResponse(dataset: string, body: unknown): FetchOutcome {
     const r = firstResult(body.RESULT);
     if (!r) return malformed();
     if (r.code === "INFO-200") return { kind: "empty" };
-    return { kind: "unavailable", code: r.code, reason: describeError(r.code, r.message) };
+    return unavailable("lofin", r.code, describeError(r.code, r.message));
   }
 
   // 정상: { "<코드>": [ { head: [ {list_total_count}, {RESULT} ] }, { row: [...] } ] }
@@ -183,7 +197,7 @@ export function parseHubResponse(dataset: string, body: unknown): FetchOutcome {
     if (Array.isArray(block.row)) rows = block.row.filter(isObject) as Row[];
   }
   if (code === "INFO-200") return { kind: "empty" };
-  if (code !== "INFO-000") return { kind: "unavailable", code, reason: describeError(code, message) };
+  if (code !== "INFO-000") return unavailable("lofin", code, describeError(code, message));
   if (rows.length === 0) return { kind: "empty" };
   return { kind: "ok", rows, total: total || rows.length };
 }
@@ -205,7 +219,7 @@ function firstResult(v: unknown): { code: string; message: string } | undefined 
 }
 
 function malformed(): FetchOutcome {
-  return { kind: "unavailable", code: "MALFORMED", reason: "지방재정365 응답 형식이 예상과 다릅니다." };
+  return unavailable("lofin", "MALFORMED", "지방재정365 응답 형식이 예상과 다릅니다.");
 }
 
 export function dedup(rows: Row[], keys: string[]): Row[] {

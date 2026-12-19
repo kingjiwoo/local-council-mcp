@@ -1,13 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { table, UNAVAILABLE_PREFIX } from "../format.js";
+import { table } from "../format.js";
 import { ORDIN_KIND, type OrdinItem } from "../law/client.js";
 import { formatYmd8 } from "../law/committee.js";
 import { collectOrdinances } from "../law/gap.js";
 import { commonOrgCode, isOrgOf } from "../law/orgs.js";
 import type { ServerDeps } from "../mcp-server.js";
 import type { Region } from "../regions/types.js";
-import { pickRegion, text } from "./common.js";
+import { failed, noMatchLine, notice, pickRegion, text, withMeta } from "./common.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 /** 지역을 좁히면 광역 하나 안이라 3쪽(300건)이면 거의 다 본다. 전국은 결과가 많아 앞쪽만 본다 */
@@ -47,7 +47,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
       const picked: Region[] = [];
       for (const q of args.regions ?? []) {
         const r = pickRegion(deps.regions, q);
-        if ("message" in r) return text(r.message, true);
+        if ("message" in r) return notice(r);
         picked.push(r.region);
       }
       const targets: Region[] = [...picked];
@@ -65,7 +65,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
         search: args.search === "본문" ? 2 : 1,
         maxPages: targets.length ? PAGES_REGION : PAGES_NATION,
       });
-      if (c.kind === "unavailable") return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${where} ${qLabel} 자치법규 검색. ${c.reason}.`);
+      if (c.kind === "unavailable") return failed(`${where} ${qLabel} 자치법규 검색`, c);
       const { items, searches } = c.value;
 
       let found: OrdinItem[] = [...items.values()];
@@ -76,9 +76,12 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
       const out: string[] = [`## 자치법규 검색: ${qLabel} (${where}, ${args.kind}, ${args.search} 검색)`, ""];
       if (!found.length) {
         out.push(
-          incomplete.length
-            ? `${UNAVAILABLE_PREFIX}: 검색 결과를 다 받지 못한 채 ${where}의 자치법규를 찾지 못했습니다.`
-            : `${where}에서 ${args.search} 검색으로 찾지 못했습니다. 이름이 다를 수 있으니 짧은 핵심 낱말이나 search='본문'으로 다시 찾아보세요. 찾지 못했다고 조례가 없다고 단정할 수 없습니다.`,
+          noMatchLine(
+            `${where} ${qLabel} 자치법규`,
+            incomplete.length
+              ? "검색 결과를 다 받지 못한 채 찾지 못했습니다. regions로 좁히거나 검색어를 구체적으로 해 다시 찾아보세요. 찾지 못했다고 조례가 없다고 단정할 수 없습니다."
+              : `${args.search} 검색으로 찾지 못했습니다. 이름이 다를 수 있으니 짧은 핵심 낱말이나 search='본문'으로 다시 찾아보세요. 찾지 못했다고 조례가 없다고 단정할 수 없습니다.`,
+          ),
         );
       } else {
         const shown = found.slice(0, args.limit);
@@ -104,7 +107,8 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
       if (incomplete.length) out.push("주의: 검색 결과가 많아 일부만 받았습니다. regions로 좁히거나 검색어를 구체적으로 하면 빠짐없이 봅니다.");
       if (args.search === "본문") out.push("주의: '본문에만'은 조례 이름에는 검색어가 없고 조항 안에 낱말이 있는 것입니다. 취지가 다를 수 있으니 확인하세요.");
       out.push("", "출처: 국가법령정보센터(법제처) 자치법규 검색. 일련번호는 그 판(개정)의 번호로, 개정되면 바뀝니다.");
-      return text(out.join("\n"));
+      const res = text(out.join("\n"));
+      return found.length ? res : withMeta(res, { category: "data", ...(incomplete.length ? { code: "INCOMPLETE" } : {}) });
     },
   );
 }

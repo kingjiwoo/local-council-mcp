@@ -6,7 +6,8 @@ import { formatYmd8 } from "../law/committee.js";
 import { ordinanceGap } from "../law/gap.js";
 import { DATASETS } from "../lofin/datasets.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { mapLimit, text } from "./common.js";
+import { unavailable } from "../outcome.js";
+import { failed, mapLimit, notice, text } from "./common.js";
 import { type RegionStat, selectTargets, statOf } from "./compareRegions.js";
 import { filterInputs, toFilter } from "./getBudget.js";
 
@@ -48,24 +49,21 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
     },
     async (args) => {
       const sel = selectTargets(deps, args);
-      if ("message" in sel) return text(sel.message, true);
+      if ("message" in sel) return notice(sel);
       const { base, targets, basis, caution } = sel;
 
       if (!deps.law.hasKey) {
-        return text(
-          [
-            `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: '${args.query}' 조례 유무.`,
-            "이 서버에 법령정보센터 인증키(LAW_OC)가 설정되지 않아 조례를 검색하지 못했습니다. 예산 비교는 compare_regions로 할 수 있습니다.",
-            "법제처 공식 MCP(https://www.law.go.kr/lawmcp)나 korean-law 커넥터가 있으면 자치단체별 조례를 직접 찾아볼 수 있습니다.",
-          ].join("\n"),
-        );
+        return failed(`'${args.query}' 조례 유무`, unavailable("law", "NO_KEY", "이 서버에 법령정보센터 인증키(LAW_OC)가 설정되지 않아 조례를 검색하지 못했습니다"), [
+          "예산 비교는 compare_regions로 할 수 있습니다.",
+          "법제처 공식 MCP(https://www.law.go.kr/lawmcp)나 korean-law 커넥터가 있으면 자치단체별 조례를 직접 찾아볼 수 있습니다.",
+        ]);
       }
 
       const queries = [...new Set([args.query, ...(args.alt_queries ?? [])].map((q) => q.trim()).filter(Boolean))];
       const qLabel = queries.map((q) => `'${q}'`).join(", ");
       const g = await ordinanceGap(deps.law, queries, targets, args.kind);
       if (g.kind === "unavailable") {
-        return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${qLabel} 조례 유무. ${g.reason}.`);
+        return failed(`${qLabel} 조례 유무`, g);
       }
       const gap = g.value;
 

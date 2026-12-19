@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Region } from "../regions/types.js";
 import type { ServerDeps } from "../mcp-server.js";
+import { needInput, text } from "./common.js";
 
 export function registerResolveRegion(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -26,7 +27,7 @@ export function registerResolveRegion(server: McpServer, deps: ServerDeps): void
 
       if (res.kind === "ambiguous") {
         const lines = res.candidates.map((r) => `| ${r.name} | ${r.lafCd} | ${r.level} |`);
-        return text(
+        return needInput(
           [
             `'${query}'에 해당하는 자치단체가 ${res.candidates.length}곳입니다. 어느 곳인지 사용자에게 물어본 뒤 다시 조회하세요.`,
             "",
@@ -38,10 +39,9 @@ export function registerResolveRegion(server: McpServer, deps: ServerDeps): void
       }
       if (res.kind === "not_found") {
         const sug = res.suggestions.map((r) => `${r.name}(${r.lafCd})`).join(", ");
-        return text(
+        return needInput(
           `'${query}'에 해당하는 자치단체를 찾지 못했습니다.${sug ? ` 비슷한 이름: ${sug}` : ""} ` +
             "지방재정365 자치단체 목록(광역 17, 기초 226) 기준입니다. 제주·세종에는 기초자치단체가 없습니다.",
-          true,
         );
       }
 
@@ -77,8 +77,4 @@ function peerRow(r: Region, ratio: number): string {
 
 function fmtPop(n: number): string {
   return `${n.toLocaleString("ko-KR")}명`;
-}
-
-function text(t: string, isError = false) {
-  return { content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) };
 }

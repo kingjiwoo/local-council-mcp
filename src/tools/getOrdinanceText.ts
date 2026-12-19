@@ -1,12 +1,12 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { table, UNAVAILABLE_PREFIX } from "../format.js";
+import { table } from "../format.js";
 import type { OrdinArticle, OrdinItem, OrdinText } from "../law/client.js";
 import { articleNo, formatYmd8 } from "../law/committee.js";
 import { collectOrdinances } from "../law/gap.js";
 import { isOrgOf, lawOrgCode } from "../law/orgs.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { pickRegion, text } from "./common.js";
+import { failed, needInput, noMatchLine, notice, pickRegion, text, type ToolResult, withMeta } from "./common.js";
 import { nameMatches } from "./searchOrdinance.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -30,12 +30,12 @@ async function findByName(
   deps: ServerDeps,
   regionName: string,
   name: string,
-): Promise<{ seq: string } | { message: string; unavailable?: boolean }> {
+): Promise<{ seq: string } | { result: ToolResult }> {
   const picked = pickRegion(deps.regions, regionName);
-  if ("message" in picked) return { message: picked.message };
+  if ("message" in picked) return { result: notice(picked) };
   const region = picked.region;
   const c = await collectOrdinances(deps.law, [name], { org: lawOrgCode(region), maxPages: 2 });
-  if (c.kind === "unavailable") return { message: c.reason, unavailable: true };
+  if (c.kind === "unavailable") return { result: failed(`${regionName} '${name}' 자치법규`, c) };
   const mine = [...c.value.items.values()].filter((it) => isOrgOf(region, it.org));
   const incomplete = c.value.searches.some((x) => x.fetched < x.total);
   const want = squash(name);
@@ -43,20 +43,22 @@ async function findByName(
   const pool = exact.length ? exact : mine.filter((it) => nameMatches(it.name, name));
   if (pool.length === 1) return { seq: pool[0]!.seq };
   if (!pool.length) {
-    return {
-      message: `${region.name}에서 이름에 '${name}'이(가) 들어간 자치법규를 찾지 못했습니다. search_ordinance로 짧은 낱말이나 본문 검색으로 찾은 뒤 seq로 다시 부르세요.`,
-    };
+    const line = noMatchLine(
+      `${region.name} '${name}' 자치법규`,
+      `이름에 '${name}'이(가) 들어간 자치법규를 찾지 못했습니다${incomplete ? "(검색 결과가 많아 앞쪽만 봄)" : ""}. search_ordinance로 짧은 낱말이나 본문 검색으로 찾은 뒤 seq로 다시 부르세요. 찾지 못했다고 없다고 단정할 수 없습니다.`,
+    );
+    return { result: withMeta(text(line), { category: "data", ...(incomplete ? { code: "INCOMPLETE" } : {}) }) };
   }
   const rows = pool
     .sort((a: OrdinItem, b: OrdinItem) => a.name.localeCompare(b.name, "ko"))
     .slice(0, 15)
     .map((it) => [`「${it.name}」`, it.kind, formatYmd8(it.effective), it.seq]);
   return {
-    message: [
+    result: text([
       `${region.name}에서 '${name}'에 맞는 자치법규가 ${pool.length}건${incomplete ? " 이상(검색 결과가 많아 앞쪽만 봄)" : ""}입니다. 어느 것인지 골라 seq로 다시 부르세요.${incomplete ? " 찾는 것이 없으면 이름을 더 구체적으로 주세요." : ""}`,
       "",
       table(["자치법규", "종류", "시행일", "일련번호"], rows),
-    ].join("\n"),
+    ].join("\n")),
   };
 }
 
@@ -99,14 +101,18 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
     async (args) => {
       let seq = args.seq;
       if (!seq) {
-        if (!args.region || !args.name) return text("seq(일련번호)나 region과 name을 함께 주세요. 일련번호는 search_ordinance로 찾을 수 있습니다.", true);
+        if (!args.region || !args.name) return needInput("seq(일련번호)나 region과 name을 함께 주세요. 일련번호는 search_ordinance로 찾을 수 있습니다.");
         const f = await findByName(deps, args.region, args.name);
-        if ("message" in f) return text(f.unavailable ? `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${args.region} '${args.name}' 자치법규. ${f.message}.` : f.message);
+        if ("result" in f) return f.result;
         seq = f.seq;
       }
       const r = await deps.law.getOrdinance(seq);
-      if (r.kind === "unavailable") return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: 자치법규 일련번호 ${seq} 본문. ${r.reason}.`);
-      if (r.kind === "empty" || !r.value.name) return text(`일련번호 ${seq}인 자치법규 본문을 받지 못했습니다. 일련번호는 개정되면 바뀌니 search_ordinance로 현행 일련번호를 다시 찾으세요.`);
+      if (r.kind === "unavailable") return failed(`자치법규 일련번호 ${seq} 본문`, r);
+      if (r.kind === "empty" || !r.value.name)
+        return withMeta(
+          text(noMatchLine(`자치법규 일련번호 ${seq} 본문`, "법령정보센터에 이 일련번호의 본문이 없습니다. 일련번호는 개정되면 바뀌니 search_ordinance로 현행 일련번호를 다시 찾으세요.")),
+          { category: "data" },
+        );
       const t = r.value;
 
       const { list, missing, mode } = pickArticles(t, args.articles, args.find);

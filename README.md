@@ -158,3 +158,22 @@ Claude Code에 로컬로 붙이기:
 ```sh
 claude mcp add local-council -- npx tsx /절대경로/local-council-mcp/src/stdio.ts
 ```
+
+## 운영: 오류 분류와 로그
+
+도구가 답하지 못하거나 빈 결과를 낼 때, 고쳐야 하는 오류인지 피할 수 없는 결과인지를 함께 돌려줍니다.
+
+| 분류 | 뜻 | 예 | 대응 |
+|---|---|---|---|
+| `fix` | 서버 쪽에서 고칠 것(다시 불러도 같음) | 인증키 오류·미설정(NO_KEY, AUTH, ERROR-290), 필수 값 누락(ERROR-300), 응답 형식 변경(MALFORMED, FORMAT), 이용 한도(ERROR-337), 처리하지 못한 예외(EXCEPTION) | 로그를 보고 바로 고친다 |
+| `upstream` | 자료원 일시 문제 | 시간 초과·연결 실패(NETWORK), HTTP 5xx, 점검 안내(HTML) | 한두 번은 무시하고, 많이 쌓이면 자료원에 문의한다 |
+| `data` | 자료의 한계(정상) | 해당 자료 없음, 검색 0건, 결과가 많아 일부만 받음 | 고칠 것이 아니다 |
+| `input` | 질문이 모호함 | 자치단체 이름이 여러 곳 | 사용자가 되묻는다 |
+
+- **AI에게**: 결과 맨 앞에 라벨을 붙입니다. `[UNCONFIRMED]` 확인하지 못함, `[NO_DATA]` 해당 데이터 없음, `[NO_MATCH]` 찾지 못함, `[NEEDS_INPUT]` 되물음. '없다'고 말해도 되는 것은 `[NO_DATA]`뿐입니다.
+- **기계가 읽도록**: `_meta["local-council-mcp/outcome"] = { category, source, code }`를 넣습니다. `data`가 아니면 `isError`를 붙입니다.
+- **개발자에게**: `fix`는 `console.warn`, `upstream`은 `console.info`로 JSON 한 줄을 남깁니다. 남기는 값은 분류, 자료원, 코드, 데이터셋·API 경로·도구 이름, 상태 코드입니다. 검색어나 자치단체 이름 같은 질문 내용은 남기지 않습니다. `OUTCOME_LOG=off`로 끕니다.
+
+```sh
+npx vercel logs local-council-mcp.vercel.app | grep '"category":"fix"'
+```

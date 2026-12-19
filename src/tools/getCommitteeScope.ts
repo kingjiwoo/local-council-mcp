@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { unavailable } from "../outcome.js";
 import { z } from "zod";
 import { UNAVAILABLE_PREFIX } from "../format.js";
 import {
@@ -11,7 +12,7 @@ import {
 } from "../law/committee.js";
 import type { ServerDeps } from "../mcp-server.js";
 import type { Region } from "../regions/types.js";
-import { pickRegion, text } from "./common.js";
+import { failed, noMatchLine, notice, pickRegion, text, unconfirmed, withMeta } from "./common.js";
 
 const LAW_SOURCE = "국가법령정보센터 자치법규";
 const MAX_ARTICLE = 4000;
@@ -67,7 +68,7 @@ export function registerGetCommitteeScope(server: McpServer, deps: ServerDeps): 
     },
     async (args) => {
       const pr = pickRegion(deps.regions, args.region);
-      if ("message" in pr) return text(pr.message, true);
+      if ("message" in pr) return notice(pr);
       const region = pr.region;
       const council = councilName(region);
       const out: string[] = [];
@@ -89,21 +90,22 @@ export function registerGetCommitteeScope(server: McpServer, deps: ServerDeps): 
       }
 
       if (!deps.law.hasKey) {
-        return text(
-          [
-            `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${council} 상임위 소관.`,
-            "이 서버에 법령정보센터 인증키(LAW_OC)가 설정되지 않아 조례를 읽지 못했습니다. 재정 도구는 그대로 쓸 수 있습니다.",
-            FALLBACK,
-          ].join("\n"),
-        );
+        return failed(`${council} 상임위 소관`, unavailable("law", "NO_KEY", "이 서버에 법령정보센터 인증키(LAW_OC)가 설정되지 않아 조례를 읽지 못했습니다"), [
+          "재정 도구는 그대로 쓸 수 있습니다.",
+          FALLBACK,
+        ]);
       }
 
       // 2단계: 국 → 소속 과
       if (args.bureaus?.length) {
         const rule = await findOrgRule(deps.law, region);
         if (rule.kind !== "ok") {
-          const why = rule.kind === "unavailable" ? rule.reason : `'${region.name} 행정기구 설치 조례 시행규칙'을 검색에서 찾지 못했습니다`;
-          out.push(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${region.name} 국별 소속 부서. ${why}.`, FALLBACK);
+          out.push(
+            rule.kind === "unavailable"
+              ? unconfirmed(`${region.name} 국별 소속 부서`, rule)
+              : noMatchLine(`${region.name} 국별 소속 부서`, `'${region.name} 행정기구 설치 조례 시행규칙'을 검색에서 찾지 못했습니다.`),
+            FALLBACK,
+          );
         } else {
           const t = rule.value;
           out.push(
@@ -131,17 +133,22 @@ export function registerGetCommitteeScope(server: McpServer, deps: ServerDeps): 
       // 1단계: 의회 자치법규에서 소관 조문
       const r = await findJurisdiction(deps.law, region);
       if (r.kind === "unavailable") {
-        return text([`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${council} 상임위 소관. ${r.reason}.`, FALLBACK].join("\n"));
+        return failed(`${council} 상임위 소관`, r, [FALLBACK]);
       }
       if (r.kind === "not_found") {
         const checked = r.checked.map((c) => `「${c.name}」`).join(", ");
-        return text(
-          [
-            `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${council} 상임위 소관 조문.`,
-            `${r.query} 검색에서 위원회 조례·기본 조례·상임위원회 조례·회의규칙 중 소관 조문이 있는 것을 찾지 못했습니다${checked ? ` (읽어 본 것: ${checked})` : ""}.`,
-            "조례 이름이 다르거나 검색에 잡히지 않는 것일 수 있으니 '소관 규정이 없다'고 단정하지 마세요.",
-            FALLBACK,
-          ].join("\n"),
+        return withMeta(
+          text(
+            [
+              noMatchLine(
+                `${council} 상임위 소관 조문`,
+                `${r.query} 검색에서 위원회 조례·기본 조례·상임위원회 조례·회의규칙 중 소관 조문이 있는 것을 찾지 못했습니다${checked ? ` (읽어 본 것: ${checked})` : ""}.`,
+              ),
+              "조례 이름이 다르거나 검색에 잡히지 않는 것일 수 있으니 '소관 규정이 없다'고 단정하지 마세요.",
+              FALLBACK,
+            ].join("\n"),
+          ),
+          { category: "data" },
         );
       }
 
