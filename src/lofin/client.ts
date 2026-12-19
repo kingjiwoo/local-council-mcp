@@ -10,6 +10,7 @@
  * "없음"과 "확인하지 못함"을 섞으면 LLM이 없는 사실을 단정하게 되므로 반드시 구분한다.
  */
 
+import { reportUnavailable } from "../log.js";
 import { type Unavailable, unavailable } from "../outcome.js";
 
 export const LOFIN_HUB = "https://www.lofin365.go.kr/lf/hub";
@@ -68,6 +69,15 @@ export class LofinClient {
     params: Record<string, string | number>,
     opts: { dedupKeys?: string[]; maxPages?: number; pageSize?: number } = {},
   ): Promise<FetchOutcome> {
+    const out = await this.fetchAllPages(dataset, params, opts);
+    return out.kind === "unavailable" ? reportUnavailable(out, dataset) : out;
+  }
+
+  private async fetchAllPages(
+    dataset: string,
+    params: Record<string, string | number>,
+    opts: { dedupKeys?: string[]; maxPages?: number; pageSize?: number },
+  ): Promise<FetchOutcome> {
     const pageSize = Math.min(opts.pageSize ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE);
     const maxPages = opts.maxPages ?? 50;
     const rows: Row[] = [];
@@ -103,7 +113,7 @@ export class LofinClient {
   /** 조건에 맞는 전체 건수만 확인한다(행 1건만 받음). 기준일 탐색에 쓴다. */
   async count(dataset: string, params: Record<string, string | number>): Promise<FetchOutcome> {
     const { outcome } = await this.fetchPage(dataset, params, 1, 1);
-    return outcome;
+    return outcome.kind === "unavailable" ? reportUnavailable(outcome, dataset) : outcome;
   }
 
   private async fetchPage(

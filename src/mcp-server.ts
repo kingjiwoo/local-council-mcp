@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { DATA_LIMITS } from "./format.js";
 import { LofinClient } from "./lofin/client.js";
 import { FinanceData } from "./finance/data.js";
+import { reportException } from "./log.js";
 import { registerPrompts } from "./prompts.js";
 import { RegionIndex } from "./regions/index.js";
 import { registerResources } from "./resources.js";
@@ -79,6 +80,7 @@ export function createServer(deps: ServerDeps): McpServer {
     },
     { instructions: serverInstructions(deps.law.hasKey) },
   );
+  logToolExceptions(server);
   registerResolveRegion(server, deps);
   registerGetBudget(server, deps);
   registerCompareRegions(server, deps);
@@ -92,4 +94,21 @@ export function createServer(deps: ServerDeps): McpServer {
   registerResources(server, deps);
   registerPrompts(server, { law: deps.law.hasKey });
   return server;
+}
+
+/**
+ * 도구 처리 중 예외는 SDK가 isError 결과로 바꿔 돌려주므로 서버 로그에 남지 않는다.
+ * 등록하는 모든 도구를 감싸 예외를 운영 로그(fix, EXCEPTION)에 남기고 그대로 다시 던진다.
+ */
+function logToolExceptions(server: McpServer): void {
+  const register = server.registerTool.bind(server) as (...a: unknown[]) => unknown;
+  (server as { registerTool: unknown }).registerTool = (name: string, cfg: unknown, cb: (...a: unknown[]) => unknown) =>
+    register(name, cfg, async (...a: unknown[]) => {
+      try {
+        return await cb(...a);
+      } catch (e) {
+        reportException(name, e);
+        throw e;
+      }
+    });
 }
