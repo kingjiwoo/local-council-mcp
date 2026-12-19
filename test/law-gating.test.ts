@@ -52,7 +52,7 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
     const s = await snapshot("x");
-    expect(s.tools).toEqual(["check_ordinance_updates", "compare_regions", "find_funding_basis", "get_budget", "get_committee_scope", "get_execution", "get_ordinance_text", "ordinance_gap", "resolve_region", "search_ordinance"]);
+    expect(s.tools).toEqual(["check_ordinance_updates", "compare_ordinances", "compare_regions", "find_funding_basis", "get_budget", "get_committee_scope", "get_execution", "get_ordinance_text", "ordinance_gap", "resolve_region", "search_ordinance"]);
     expect(s.instructions).toContain("get_committee_scope");
     expect(s.body).toContain("1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries=");
     expect(s.body).toContain("base='도봉구'");
