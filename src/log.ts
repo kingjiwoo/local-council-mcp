@@ -4,6 +4,7 @@
  *
  * - fix: console.warn. 인증키·설정, 요청 인자 버그, 응답 형식 변경, 이용 한도, 처리하지 못한 예외
  * - upstream: console.info. 자료원 일시 장애. 한 번은 괜찮고, 많이 쌓이면 자료원에 문의한다
+ * - quota: console.info. 공용 키가 한도에 닿음. 자주 나오면 상한이나 키를 늘린다
  * - data, input은 남기지 않는다(정상)
  *
  * 질문 내용(검색어, 자치단체 이름 등)은 남기지 않는다. 자료원, 코드, 데이터셋·API 경로, 도구 이름만 남긴다.
@@ -42,7 +43,7 @@ export function setOutcomeSink(s?: Sink): void {
 /** 자료를 받지 못한 결과를 분류해, 개발자가 알아야 하는 것만 남긴다. u를 그대로 돌려준다. */
 export function reportUnavailable<T extends Unavailable>(u: T, op: string): T {
   const category = categorize(u);
-  if (category === "fix" || category === "upstream") {
+  if (category === "fix" || category === "upstream" || category === "quota") {
     sink({ evt: "outcome", category, source: u.source, code: u.code, op, ...(u.status ? { status: u.status } : {}) });
   }
   return u;

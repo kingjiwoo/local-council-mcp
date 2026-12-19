@@ -85,6 +85,10 @@ export interface LawClientOptions {
   now?: () => number;
   /** 메모리와 공유 저장소. 없으면 이 클라이언트만의 메모리 */
   cache?: Cache;
+  /** member(의원이 넣은 본인 OC)면 인증 거부를 '키를 확인하세요'로 안내한다 */
+  keyOwner?: "server" | "member";
+  /** 공용 OC 하루 상한 확인. 호출 직전에 부르고 false면 부르지 않는다 */
+  quota?: () => Promise<boolean>;
 }
 
 const SEARCH_TTL = 12 * 3600_000;
@@ -99,8 +103,13 @@ export class LawClient {
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
   private readonly cache: Cache;
+  private readonly keyOwner: "server" | "member";
+  private readonly quota: (() => Promise<boolean>) | undefined;
+
+  private readonly opts: LawClientOptions;
 
   constructor(opts: LawClientOptions = {}) {
+    this.opts = opts;
     this.oc = opts.oc?.trim() || undefined;
     this.baseUrl = opts.baseUrl ?? LAW_DRF;
     this.timeoutMs = opts.timeoutMs ?? 20_000;
@@ -109,6 +118,14 @@ export class LawClient {
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.now = opts.now ?? Date.now;
     this.cache = opts.cache ?? new Cache(new MemoryKv(2000, this.now));
+    this.keyOwner = opts.keyOwner ?? "server";
+    this.quota = opts.quota;
+  }
+
+  /** 같은 설정·캐시로 의원 본인 OC를 쓰는 복사본 */
+  withMemberKey(oc: string): LawClient {
+    const { quota: _q, ...rest } = this.opts;
+    return new LawClient({ ...rest, oc, keyOwner: "member", cache: this.cache });
   }
 
   get hasKey(): boolean {
@@ -162,6 +179,9 @@ export class LawClient {
     if (!this.oc) {
       return unavailable("law", "NO_KEY", "법령정보센터 인증키(LAW_OC)가 서버에 설정되지 않았습니다");
     }
+    if (this.keyOwner === "server" && this.quota && !(await this.quota())) {
+      return unavailable("law", "QUOTA", "국가법령정보 공용 인증값(OC)이 오늘 이 서버의 사용 한도에 닿았습니다");
+    }
     const url = new URL(`${this.baseUrl}/${path}`);
     url.search = new URLSearchParams([["OC", this.oc], ...params]).toString();
     let last: LawOutcome<string> = unavailable("law", "NETWORK", "응답을 받지 못했습니다");
@@ -181,7 +201,9 @@ export class LawClient {
         }
         if (body.length < 2000 && body.includes("사용자 정보 검증에 실패")) {
           // HTTP 200에 <Response><result>…</result><msg>…</msg></Response> 또는 {"result":…,"msg":…}
-          return unavailable("law", "AUTH", "법령정보센터가 인증을 거부했습니다(사용자 정보 검증 실패: 인증키나 이 서버의 IP·도메인이 등록되지 않음)");
+          return this.keyOwner === "member"
+            ? unavailable("law", "MEMBER_KEY", "넣어 주신 국가법령정보 OC를 법령정보센터가 거부했습니다(사용자 정보 검증 실패). OC 값과 신청 승인 여부를 확인하세요")
+            : unavailable("law", "AUTH", "법령정보센터가 인증을 거부했습니다(사용자 정보 검증 실패: 인증키나 이 서버의 IP·도메인이 등록되지 않음)");
         }
         if (/^\s*<!DOCTYPE html|^\s*<html/i.test(body)) {
           // 인증키 오류, 서버 IP 미등록, 점검 안내가 HTML 페이지로 온다
