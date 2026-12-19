@@ -9,7 +9,8 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { applyFilter, fundingMix, sum } from "../finance/analyze.js";
 import { DATA_LIMITS, formatEok, formatYmd, SOURCE_NAME, table } from "../format.js";
-import type { OrdinArticle, OrdinText } from "../law/client.js";
+import type { LawOutcome, OrdinAnnex, OrdinArticle, OrdinText } from "../law/client.js";
+import { nationalLines, nationalSupportArticles, nationalTiming } from "../law/national.js";
 import { articleNo, formatYmd8 } from "../law/committee.js";
 import { collectOrdinances } from "../law/gap.js";
 import { isOrgOf, lawOrgCode } from "../law/orgs.js";
@@ -90,22 +91,117 @@ async function ruleRates(deps: ServerDeps, province: Region, ordinance: OrdinIte
         : "사업별 보조율 별표를 찾지 못했습니다. get_ordinance_text로 조문과 별표 목록을 확인하세요.",
     ];
   }
-  for (const a of annexes) {
-    const rows = parseRateTable(a.content!);
-    out.push("", `${a.label} ${a.title}: 보조 대상 사업 ${rows.length}개`);
-    if (!rows.length) {
-      out.push(`표를 읽지 못했습니다. 원문 파일에서 확인하세요${a.file ? `: ${a.file}` : ""}.`);
-      continue;
-    }
-    const { hits, catchAll } = matchRates(rows, keywords);
-    const shown = [...hits.slice(0, MAX_RATE_ROWS), ...catchAll];
-    if (hits.length) out.push(`사업명에 '${keywords.join("', '")}'가 든 사업 ${hits.length}개${hits.length > MAX_RATE_ROWS ? `(앞 ${MAX_RATE_ROWS}개만 보임)` : ""}:`);
-    else
-      out.push(
-        `사업명에 '${keywords.join("', '")}'가 든 보조 대상 사업이 없습니다(사업명 기준). 이름이 다른 비슷한 사업이 있을 수 있으니 별표 전체를 확인하세요. 목록에 없다면 대상 사업 추가(규칙 개정)를 요청하거나, 아래 포괄 항목에 따라 광역 예산에 사업명과 보조율을 넣어 달라고 요청하는 방법을 검토할 수 있습니다.`,
-      );
-    if (shown.length) out.push("", table(["번호", "사업", "보조율", "비고"], shown.map((r) => [String(r.no), r.name, r.rate, r.note])));
+  for (const a of annexes)
+    out.push(
+      ...rateLines(a, keywords, "목록에 없다면 대상 사업 추가(규칙 개정)를 요청하거나, 아래 포괄 항목에 따라 광역 예산에 사업명과 보조율을 넣어 달라고 요청하는 방법을 검토할 수 있습니다."),
+    );
+  return out;
+}
+
+/** 보조율 별표 하나를 읽어 낱말에 맞는 행과 포괄 항목을 표로 */
+function rateLines(a: OrdinAnnex, keywords: string[], advice: string, rateHead = "보조율"): string[] {
+  const out: string[] = [];
+  const rows = parseRateTable(a.content!);
+  out.push("", `${a.label} ${a.title}: 보조 대상 사업 ${rows.length}개`);
+  if (!rows.length) {
+    out.push(`표를 읽지 못했습니다. 원문 파일에서 확인하세요${a.file ? `: ${a.file}` : ""}.`);
+    return out;
   }
+  const { hits, catchAll } = matchRates(rows, keywords);
+  const shown = [...hits.slice(0, MAX_RATE_ROWS), ...catchAll];
+  if (hits.length) out.push(`사업명에 '${keywords.join("', '")}'가 든 사업 ${hits.length}개${hits.length > MAX_RATE_ROWS ? `(앞 ${MAX_RATE_ROWS}개만 보임)` : ""}:`);
+  else out.push(`사업명에 '${keywords.join("', '")}'가 든 보조 대상 사업이 없습니다(사업명 기준). 이름이 다른 비슷한 사업이 있을 수 있으니 별표 전체를 확인하세요. ${advice}`);
+  if (shown.length) out.push("", table(["번호", "사업", rateHead, "비고"], shown.map((r) => [String(r.no), r.name, r.rate, r.note])));
+  return out;
+}
+
+const DECREE = "보조금 관리에 관한 법률 시행령";
+const SUBSIDY_ACT = "보조금 관리에 관한 법률";
+const FISCAL_ACT = "국가재정법";
+const MAX_LAWS = 3;
+
+/** 이름이 꼭 맞는 현행 법령 본문 */
+async function lawByName(deps: ServerDeps, name: string): Promise<LawOutcome<OrdinText>> {
+  const s = await deps.law.searchLaw({ query: name });
+  if (s.kind !== "ok") return s;
+  const it = s.value.items.find((i) => i.name === name);
+  return it ? deps.law.getLaw(it.seq) : { kind: "empty" };
+}
+
+/** 국비(국고보조) 근거: 기준보조율 별표, 법률의 국가 보조 조항, 신청 시기 */
+async function nationalBasis(deps: ServerDeps, keywords: string[], lawQueries: string[]): Promise<string[]> {
+  const [decree, act, fiscal, found] = await Promise.all([
+    lawByName(deps, DECREE),
+    lawByName(deps, SUBSIDY_ACT),
+    lawByName(deps, FISCAL_ACT),
+    Promise.all(lawQueries.map((q) => deps.law.searchLaw({ query: q }))),
+  ]);
+  const out: string[] = [];
+
+  // 가. 기준보조율
+  out.push("", `**가. 「${DECREE}」 기준보조율**`);
+  if (decree.kind === "unavailable") out.push(unconfirmed("시행령", decree));
+  else if (decree.kind !== "ok") out.push(`찾지 못함 [NO_MATCH]: 「${DECREE}」을 이름 검색에서 찾지 못했습니다.`);
+  else {
+    out.push(`(시행 ${formatYmd8(decree.value.effective)}, 소관 ${decree.value.org}${decree.value.department ? ` ${decree.value.department}` : ""})`);
+    const annexes = rateAnnexes(decree.value.annexes);
+    if (!annexes.length) out.push("기준보조율 별표를 본문에서 찾지 못했습니다. 국가법령정보센터에서 별표 1을 확인하세요.");
+    for (const a of annexes)
+      out.push(...rateLines(a, keywords, "목록에 없다면 아래 포괄 항목(예산안 편성지침이나 매년 예산으로 정함)에 따라 중앙부처에 요청하는 방법을 검토할 수 있습니다.", "기준보조율(%)"));
+    // 지급 제외 사업에 걸리는지
+    const ks = keywords.map((k) => k.replace(/\s+/g, "")).filter(Boolean);
+    for (const a of (decree.value.annexes ?? []).filter((x) => /제외/.test(x.title) && x.content?.length)) {
+      const hits = a.content!.map((l) => l.replace(/[┃│┠┨─┼]/g, " ").replace(/\s+/g, " ").trim()).filter((l) => ks.some((k) => l.replace(/\s+/g, "").includes(k)));
+      if (hits.length) out.push("", `주의: ${a.label} ${a.title}에 '${keywords.join("', '")}'가 든 줄이 있습니다. 국고보조 대상에서 빠지는 사업인지 확인하세요:`, ...hits.slice(0, 5).map((l) => `> ${clip(l, 200)}`));
+    }
+    out.push("", "'서울: ○○ 지방: ○○'처럼 나뉜 사업은 별표 원문의 구분을 그대로 옮겼습니다. 사회복지 사업 일부는 차등보조율(시행령 제5조, 별표 3)에 따라 오르내리니 실제 보조율은 부처·광역에 확인하세요.");
+  }
+
+  // 나. 근거 법률의 국가 보조 조항
+  out.push("", "**나. 관련 법률의 국가 비용 보조·지원 조항**");
+  const failedQ = found.find((f) => f.kind === "unavailable");
+  const laws = [
+    ...new Map(
+      found
+        .flatMap((f) => (f.kind === "ok" ? f.value.items : []))
+        .filter((i) => i.kind === "법률")
+        .map((i) => [i.seq, i]),
+    ).values(),
+  ].slice(0, MAX_LAWS);
+  if (!laws.length) {
+    out.push(
+      failedQ && failedQ.kind === "unavailable"
+        ? unconfirmed("법률 검색", failedQ)
+        : `찾지 못함 [NO_MATCH]: 법률 이름에서 '${lawQueries.join("', '")}'를 찾지 못했습니다. law_queries로 법률 이름에 들어갈 낱말(예: '고독사', '청년기본법')을 넣어 다시 찾아보세요.`,
+    );
+  } else {
+    const texts = await Promise.all(laws.map((l) => deps.law.getLaw(l.seq)));
+    for (const [i, l] of laws.entries()) {
+      const t = texts[i]!;
+      out.push("", `「${l.name}」 (시행 ${formatYmd8(l.effective)}, 소관 ${l.ministry}${t.kind === "ok" && t.value.department ? ` ${t.value.department}${t.value.phone ? ` ${t.value.phone}` : ""}` : ""})`);
+      if (t.kind === "unavailable") {
+        out.push(unconfirmed("본문", t));
+        continue;
+      }
+      if (t.kind !== "ok") continue;
+      const arts = nationalSupportArticles(t.value);
+      if (!arts.length) out.push("국가가 비용을 보조·지원한다는 조항을 찾지 못했습니다(조문에 '국가'와 '보조·지원', '비용·경비·예산'이 함께 든 조가 없음).");
+      for (const { article, local } of arts.slice(0, 3)) {
+        out.push("", `${articleNo(article)}(${article.title}) — ${local ? "**지방자치단체에 보조·지원할 수 있다고 명시**" : "지방자치단체가 받는 쪽으로 명시되지 않음"}`, quote(nationalLines(article.text)));
+      }
+    }
+  }
+
+  // 다. 신청 경로와 시기
+  out.push("", "**다. 국비 신청 경로와 시기**");
+  const pickArt = (t: LawOutcome<OrdinText>, no: string) => (t.kind === "ok" ? t.value.articles.find((a) => articleNo(a) === no) : undefined);
+  const a4 = pickArt(act, "제4조");
+  const a31 = pickArt(fiscal, "제31조");
+  if (a4) out.push("", `「${SUBSIDY_ACT}」 ${articleNo(a4)}(${a4.title})`, quote(a4.text));
+  else if (act.kind === "unavailable") out.push(unconfirmed(`「${SUBSIDY_ACT}」 제4조`, act));
+  if (a31) out.push("", `「${FISCAL_ACT}」 ${articleNo(a31)}(${a31.title})`, quote(a31.text.split("\n").slice(0, 2).join("\n")));
+  else if (fiscal.kind === "unavailable") out.push(unconfirmed(`「${FISCAL_ACT}」 제31조`, fiscal));
+  out.push("", `- ${nationalTiming(deps.finance.today())}`);
   return out;
 }
 
@@ -113,11 +209,12 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
   server.registerTool(
     "find_funding_basis",
     {
-      title: "시·도비 요청 근거 찾기",
+      title: "시·도비·국비 요청 근거 찾기",
       description: [
         "구·시·군 예산으로 추진하기 어려운 사업(의회 삭감, 단체장 부동의 등)을 시·도 보조금으로 요청할 근거를 모읍니다.",
         "광역의 같은 취지 조례에서 재정지원 조항(기초자치단체가 대상인지 표시), 광역 지방보조금 조례의 기준보조율·자치구 부담 조항과 시행규칙 별표의 사업별 보조율, 광역 예산의 관련 사업, 우리 구 사업의 재원 구성, 상위 법률 조항, 요청 시기를 보여 줍니다.",
-        "다른 구가 같은 사업에 시·도비를 받은 선례는 compare_regions(base=우리 구, group='province_all', keywords=…, sort_by='시도비 비율')로 함께 보세요.",
+        "국비(국고보조)도 함께 봅니다: 「보조금 관리에 관한 법률 시행령」 별표의 기준보조율, 관련 법률의 '국가가 지방자치단체에 비용을 보조할 수 있다' 조항, 국고보조 신청 시기(전년도 4월 30일 이전).",
+        "다른 구가 같은 사업에 시·도비를 받은 선례는 compare_regions(base=우리 구, group='province_all', keywords=…, sort_by='시도비 비율')로, 국비 선례는 precedent='국비'로 함께 보세요.",
         "무엇을 근거로 요청할지는 의원이 판단합니다. 찾지 못한 근거를 '없다'고 단정하지 마세요.",
       ].join(" "),
       inputSchema: {
@@ -129,6 +226,11 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
           .optional()
           .describe("광역 조례를 찾을 검색어를 따로 줄 때. 예: ['고립청년', '고독사']. 생략하면 keywords"),
         year: z.number().int().min(2016).optional().describe("예산 회계연도. 생략하면 올해"),
+        law_queries: z
+          .array(z.string())
+          .max(3)
+          .optional()
+          .describe("국비 근거 법률을 이름으로 찾을 낱말. 예: ['고독사'], ['청년기본법']. 생략하면 조례 검색어"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -160,6 +262,7 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
               .sort((a, b) => Number(/관리/.test(b.name)) - Number(/관리/.test(a.name)))[0];
       const subText = subPick ? deps.law.getOrdinance(subPick.seq) : undefined;
       const subRule = subPick ? ruleRates(deps, province, subPick, args.keywords) : undefined;
+      const natl = nationalBasis(deps, args.keywords, [...new Set((args.law_queries?.length ? args.law_queries : queries).map((q) => q.trim()).filter(Boolean))].slice(0, 3));
 
       const out: string[] = [`## 시·도비 요청 근거: ${region.name} '${args.keywords.join("', '")}' 사업`, "", `- 광역: ${province.name}`, `- 예산 회계연도: ${year}`];
 
@@ -256,19 +359,22 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
         }
       }
 
-      // 5. 법률과 시기
+      // 5. 국비
+      out.push("", "### 5. 국비(국고보조) 근거", ...(await natl));
+
+      // 6. 법률과 시기
       out.push(
         "",
-        "### 5. 상위 법률과 요청 시기",
+        "### 6. 시·도비의 상위 법률과 요청 시기",
         "",
         "- 지방재정법 제23조②: 시·도는 정책상 필요하거나 시·군·자치구의 재정 사정상 특히 필요하면 예산의 범위에서 시·군·자치구에 보조금을 교부할 수 있습니다.",
         "- 지방자치법 제142조③: 지방의회는 단체장의 동의 없이 지출예산 각 항의 금액을 늘리거나 새 비용항목을 설치할 수 없습니다(단체장이 부동의하면 의회가 구 예산을 늘릴 수 없는 이유).",
-        "- 조문 원문은 korean-law MCP나 국가법령정보센터에서 확인하세요(이 서버는 자치법규만 읽습니다).",
+        "- 두 조문의 원문은 국가법령정보센터에서 확인하세요.",
         `- ${timingNote(deps.finance.today())}`,
         "",
-        "다음: compare_regions로 같은 광역 다른 구의 시·도비 선례를 보고, 근거를 골라 요청 문안을 쓰세요. 무엇을 근거로 삼을지는 의원이 판단합니다.",
+        "다음: compare_regions로 같은 광역 다른 구의 시·도비 선례(국비는 precedent='국비')를 보고, 근거를 골라 요청 문안을 쓰세요. 무엇을 근거로 삼을지는 의원이 판단합니다.",
         "",
-        `출처: ${SOURCE_NAME} 「${DATASETS.QWGJK.name}」(재원은 재원 합계 기준 비율), 국가법령정보센터(법제처) 자치법규. ${DATA_LIMITS}`,
+        `출처: ${SOURCE_NAME} 「${DATASETS.QWGJK.name}」(재원은 재원 합계 기준 비율), 국가법령정보센터(법제처) 자치법규·법령. ${DATA_LIMITS}`,
       );
       return text(out.join("\n"));
     },
