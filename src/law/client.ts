@@ -16,6 +16,7 @@
  * 일련번호(MST)는 조례의 판(개정)마다 달라지므로 본문은 일련번호를 키로 오래 캐시해도 된다.
  */
 
+import { reportUnavailable } from "../log.js";
 import { type Unavailable, unavailable } from "../outcome.js";
 
 export const LAW_DRF = "https://www.law.go.kr/DRF";
@@ -124,7 +125,7 @@ export class LawClient {
     if (p.search === 2) params.set("search", "2");
     if (p.page && p.page > 1) params.set("page", String(p.page));
     if (p.org) params.set("org", p.org);
-    return this.cached(`s:${params}`, SEARCH_TTL, async () => {
+    return this.cached(`s:${params}`, SEARCH_TTL, "lawSearch.do", async () => {
       const r = await this.get("lawSearch.do", params);
       if (r.kind !== "ok") return r;
       return parseSearchXml(r.value);
@@ -134,17 +135,18 @@ export class LawClient {
   /** 자치법규 본문. seq는 자치법규일련번호(MST) */
   async getOrdinance(seq: string): Promise<LawOutcome<OrdinText>> {
     const params = new URLSearchParams({ target: "ordin", type: "JSON", MST: seq });
-    return this.cached(`t:${seq}`, TEXT_TTL, async () => {
+    return this.cached(`t:${seq}`, TEXT_TTL, "lawService.do", async () => {
       const r = await this.get("lawService.do", params);
       if (r.kind !== "ok") return r;
       return parseOrdinanceJson(seq, r.value);
     });
   }
 
-  private async cached<T>(key: string, ttl: number, load: () => Promise<LawOutcome<T>>): Promise<LawOutcome<T>> {
+  private async cached<T>(key: string, ttl: number, op: string, load: () => Promise<LawOutcome<T>>): Promise<LawOutcome<T>> {
     const hit = this.cache.get(key);
     if (hit && this.now() - hit.at < hit.ttl) return hit.value as LawOutcome<T>;
     const value = await load();
+    if (value.kind === "unavailable") reportUnavailable(value, op);
     // 확인하지 못한 결과는 캐시하지 않는다(다음 호출에서 다시 시도)
     if (value.kind !== "unavailable") {
       if (this.cache.size >= MAX_CACHE) this.cache.delete(this.cache.keys().next().value!);
