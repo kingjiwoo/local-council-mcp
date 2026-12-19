@@ -77,6 +77,11 @@ export function fakeLaw(search: Record<string, string>, texts: Record<string, st
       const xml = search[`law:${q.get("query") ?? ""}`];
       return new Response(xml ?? "<?xml version=\"1.0\"?><LawSearch><totalCnt>0</totalCnt></LawSearch>");
     }
+    if (url.pathname.endsWith("lawSearch.do") && q.get("target") === "oldAndNew") {
+      const xml = search[`oldNew:${q.get("query") ?? ""}`];
+      return new Response(xml ?? "<?xml version=\"1.0\"?><OldAndNewLawSearch><totalCnt>0</totalCnt></OldAndNewLawSearch>");
+    }
+    if (url.pathname.endsWith("lawService.do") && q.get("target") === "oldAndNew") return new Response(texts[`oldNew:${q.get("MST")}`] ?? "{}");
     if (url.pathname.endsWith("lawSearch.do") && q.get("target") === "lnkOrg") {
       const xml = search[`lnkOrg:${q.get("org")}:${q.get("page") ?? "1"}`];
       return new Response(xml ?? "<?xml version=\"1.0\"?><lnkOrgSearch><totalCnt>0</totalCnt></lnkOrgSearch>");

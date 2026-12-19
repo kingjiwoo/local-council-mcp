@@ -9,7 +9,7 @@ import { formatYmd8 } from "../law/committee.js";
 import { lawOrgCode, lawOwnOrgCode } from "../law/orgs.js";
 import { findStale, loadLinks, withRevisions } from "../law/updates.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { failed, needInput, notice, pickRegion, text } from "./common.js";
+import { failed, needInput, notice, pickRegion, text, unconfirmed } from "./common.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 
@@ -29,6 +29,13 @@ export function registerCheckOrdinanceUpdates(server: McpServer, deps: ServerDep
         query: z.array(z.string()).max(5).optional().describe("자치법규명이나 상위 법령명에 든 낱말로 좁히기(하나라도). 예: ['청년'], ['주차']"),
         kind: z.enum(["조례", "규칙", "전체"]).default("조례"),
         top: z.number().int().min(5).max(100).default(30),
+        show_changes: z
+          .number()
+          .int()
+          .min(0)
+          .max(10)
+          .default(5)
+          .describe("앞쪽 후보 몇 개의 상위 법령에 대해 최근 개정에서 바뀐 조(신구조문대비)를 붙일지. 0이면 안 붙임"),
         include_other_law_revisions: z
           .boolean()
           .default(false)
@@ -89,6 +96,21 @@ export function registerCheckOrdinanceUpdates(server: McpServer, deps: ServerDep
             }),
           ),
         );
+        if (args.show_changes > 0) {
+          const laws = [...new Set(shown.slice(0, args.top).flatMap((s) => s.laws.slice(0, 1).map((l) => l.name)))].slice(0, args.show_changes);
+          const got = await Promise.all(laws.map((n) => deps.law.lawChanges(n)));
+          out.push("", `### 최근 개정에서 바뀐 조 (앞쪽 상위 법령 ${laws.length}개)`, "");
+          laws.forEach((n, i) => {
+            const g = got[i]!;
+            if (g.kind === "ok") {
+              const c = g.value;
+              const list = c.changed.length ? c.changed.slice(0, 12).join(", ") + (c.changed.length > 12 ? ` 외 ${c.changed.length - 12}개` : "") : "조문 대비에서 바뀐 조를 가리지 못함";
+              out.push(`- **${n}** (${c.revision}, 공포 ${formatYmd8(c.promulgated)}, 시행 ${formatYmd8(c.effective)}): ${list}`);
+            } else if (g.kind === "empty") out.push(`- **${n}**: 신구법 비교 자료를 찾지 못함 [NO_MATCH]`);
+            else out.push(`- **${n}**: ${unconfirmed("신구법 비교", g)}`);
+          });
+          out.push("", "바뀐 조가 그 조례가 위임받거나 인용한 조인지 get_ordinance_text로 조례 원문과 맞춰 보세요. 이 목록은 가장 최근 개정 한 번의 대비입니다.");
+        }
         const upcoming = shown.filter((s) => s.laws.some((l) => l.effective > today));
         if (upcoming.length) out.push("", `상위 법령 시행이 아직 오지 않은 후보 ${upcoming.length}개: 시행 전에 조례를 맞출 필요가 있는지 먼저 보세요.`);
       } else {
