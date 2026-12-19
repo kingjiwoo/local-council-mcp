@@ -25,8 +25,13 @@ async function snapshot(oc?: string) {
   const rules = (await c.getPrompt({ name: "budget_questions", arguments: { region: "도봉구" } }).catch(() => null))?.messages
     .map((m) => (m.content as { text: string }).text)
     .join("\n");
+  const check = prompts.some((p) => p.name === "ordinance_budget_check")
+    ? (await c.getPrompt({ name: "ordinance_budget_check", arguments: { region: "도봉구", topic: "고립·은둔 청년", keywords: "고립, 은둔" } })).messages
+        .map((m) => (m.content as { text: string }).text)
+        .join("\n")
+    : "";
   await c.close();
-  return { tools, instructions, desc, body, rules: rules ?? "" };
+  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check };
 }
 
 describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
@@ -40,6 +45,7 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.body).not.toMatch(/get_committee_scope|ordinance_gap/);
     expect(s.instructions).toContain("웹 검색보다 이 서버의 도구를 먼저");
     expect(s.instructions).not.toContain("국가법령정보센터");
+    expect(s.prompts).not.toContain("ordinance_budget_check");
   });
 
   it("키 있음: 조례 도구와 안내를 붙인다", async () => {
@@ -53,5 +59,9 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.instructions).toContain("search_ordinance로 찾고");
     expect(s.instructions).not.toContain("조례·규칙 검색은 korean-law");
     expect(s.rules).toContain("웹 검색으로 찾지 않습니다");
+    expect(s.prompts).toContain("ordinance_budget_check");
+    expect(s.check).toContain("1. search_ordinance(query=주제 핵심 낱말");
+    expect(s.check).toContain("keywords=['고립', '은둔']");
+    expect(s.check).toContain("get_ordinance_text(seq=찾은 일련번호)");
   });
 });

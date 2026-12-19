@@ -178,4 +178,41 @@ ${opts.law ? `1. ordinance_gap(query=조례 이름에 들어갈 말, alt_queries
 ${COMMON_RULES}
 `.trim()),
   );
+
+  // E. 조례 ↔ 예산 (법령정보센터 키가 있을 때만)
+  if (!opts.law) return;
+  server.registerPrompt(
+    "ordinance_budget_check",
+    {
+      title: "조례 이행 점검 (조례 조항 ↔ 예산·집행)",
+      description: "우리 자치단체 조례의 지원 조항과 담당부서를 원문으로 확인하고, 그 부서와 주제어로 예산·집행을 찾아 조항별로 맞춰 봅니다. 조례는 있는데 예산이 안 보이는 조항을 짚습니다.",
+      argsSchema: {
+        region: z.string().describe("자치단체. 예: 도봉구"),
+        topic: z.string().describe("조례 주제. 예: 고립·은둔 청년"),
+        keywords: z.string().optional().describe("세부사업명 검색어, 쉼표로 구분. 예: 고립,은둔"),
+        year: z.string().optional().describe("예산 회계연도. 생략하면 올해"),
+      },
+    },
+    ({ region, topic, keywords, year }) =>
+      msg(`
+${region}의 '${topic}' 조례가 예산과 집행으로 이어지고 있는지 점검해 주세요. 웹 검색은 쓰지 말고 이 서버 도구로만 확인합니다.
+
+## 순서
+1. search_ordinance(query=주제 핵심 낱말, alt_queries=[다른 이름 2~3개], regions=['${region}'])로 조례를 찾습니다. 없으면 search='본문'으로 한 번 더 찾고, 그래도 없으면 '이름·본문 검색에서 찾지 못함'으로 적고 멈춥니다.
+2. get_ordinance_text(seq=찾은 일련번호)로 원문을 읽습니다. 지원사업·책무·실태조사·위원회처럼 예산이 들 만한 조항과 담당부서를 확인합니다. 조례가 길면 find=['지원', '사업', '예산']으로 고릅니다.
+3. get_budget(region='${region}'${year ? `, year=${year}` : ""}, departments=[담당부서], group_by='세부사업')으로 담당부서 사업을 보고, get_budget(region='${region}'${year ? `, year=${year}` : ""}, keywords=${keywords ? `[${keywords.split(",").map((k) => `'${k.trim()}'`).join(", ")}]` : "[주제 낱말 1~3개]"}, group_by='세부사업')으로 다른 부서에 있는 관련 사업도 찾습니다.
+4. get_execution(region='${region}', keywords=같은 낱말, min_cash_eok=0)으로 지난 회계연도 집행률을 봅니다.
+5. 조항마다 관련 세부사업을 맞춥니다. 사업명으로 판단이 어려우면 '관련 여부 확인 필요'로 둡니다.
+
+## 결과물 양식
+### 조례 이행 점검: ${topic}
+- 조례: 「조례명」(시행일, 담당부서) — 출처: 국가법령정보센터
+| 조항 | 조항 내용(요약) | 관련 세부사업 | 예산(억원) | 지난해 집행률 | 비고 |
+- 관련 사업이 안 보이는 조항은 '이 데이터에서 관련 사업을 찾지 못함'으로 적습니다('예산이 없다'고 단정하지 않음. 사업명이 다르거나 다른 사업에 포함됐을 수 있음).
+- 수치마다 지방재정365 기준일을 붙이고, 조문 인용은 원문 그대로 씁니다.
+**집행부에 확인할 점** (예: 제○조 실태조사 시행 여부와 예산 편성 사업명)
+
+${COMMON_RULES}
+`.trim()),
+  );
 }
