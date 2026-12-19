@@ -50,7 +50,9 @@ export function natlShare(s: Pick<RegionStat, "natl" | "fundTotal">): number {
   return s.fundTotal > 0 ? s.natl / s.fundTotal : NaN;
 }
 
-const won = (n: number) => `${Math.round(n).toLocaleString("ko-KR")}원`;
+const won = (n: number) => (Number.isFinite(n) ? `${Math.round(n).toLocaleString("ko-KR")}원` : "인구 미확인");
+/** 인구가 없으면(새로 생긴 자치단체) NaN */
+const perPerson = (amount: number, population: number | null) => (population ? amount / population : NaN);
 
 export function registerCompareRegions(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -109,7 +111,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
                   : args.sort_by === "국비 비율"
                     ? natlShare(s)
                     : args.sort_by === "시도비 1인당"
-                      ? s.prov / s.region.population
+                      ? perPerson(s.prov, s.region.population)
                       : args.sort_by === "매칭 비중"
                         ? s.matchShare
                         : s.share;
@@ -124,6 +126,8 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
       out.push("", `- 비교 대상: ${basis}`, `- 정렬: ${args.sort_by} 높은 순`);
       const asOfs = [...new Set(ok.map((s) => s.asOf!))].sort();
       if (asOfs.length) out.push(`- 기준일: ${asOfs.length === 1 ? formatYmd(asOfs[0]!) : `${formatYmd(asOfs[0]!)} ~ ${formatYmd(asOfs.at(-1)!)}`}`);
+      const reorg = ok.map((s) => deps.regions.lifecycle(s.region.lafCd, year).note).filter((n): n is string => !!n);
+      if (reorg.length) out.push(`- 행정체제 개편: ${[...new Set(reorg)].join(" ")} 개편된 곳은 그해 금액이 반년분이거나 전년과 범위가 달라 비중·증감을 그대로 견주기 어렵습니다.`);
 
       if (ok.length && args.view === "재원") {
         const ownName = locals ? "자체(시군구비)" : "자체";
@@ -136,7 +140,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
               base && s.region.lafCd === base.lafCd ? `**${s.region.name}**` : s.region.name,
               formatEok(s.target),
               formatEok(s.natl),
-              ...(locals ? [formatEok(s.prov), won(s.prov / s.region.population)] : []),
+              ...(locals ? [formatEok(s.prov), won(perPerson(s.prov, s.region.population))] : []),
               formatEok(s.own),
               formatEok(s.matchOwn),
               formatPct(s.matchShare),
@@ -165,7 +169,7 @@ export function registerCompareRegions(server: McpServer, deps: ServerDeps): voi
                 formatEok(s.target),
                 formatEok(s.total),
                 formatPct(s.share),
-                `${Math.round(s.perCapita).toLocaleString("ko-KR")}원`,
+                won(s.perCapita),
                 s.rate === undefined ? "-" : formatRate(s.rate),
                 ...(locals ? [formatEok(s.prov), s.mix] : []),
                 String(s.count),
@@ -266,7 +270,7 @@ export function statOf(region: Region, cur: YearData, prev: YearData, filter: Re
     target,
     total,
     share: total ? target / total : NaN,
-    perCapita: target / region.population,
+    perCapita: perPerson(target, region.population),
     prevTarget,
     rate: prevTarget === undefined ? undefined : prevTarget === 0 ? (target === 0 ? 0 : Infinity) : target / prevTarget - 1,
     count: rows.length,

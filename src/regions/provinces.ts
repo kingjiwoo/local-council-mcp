@@ -19,4 +19,5 @@ export const PROVINCES: Record<string, { name: string; kind: Kind; aliases: stri
   경북: { name: "경상북도", kind: "도", aliases: [] },
   경남: { name: "경상남도", kind: "도", aliases: [] },
   제주: { name: "제주특별자치도", kind: "특별자치도", aliases: ["제주도"] },
+  전남광주: { name: "전남광주통합특별시", kind: "특별시", aliases: ["전남광주특별시", "광주전남통합특별시", "통합특별시"] },
 };

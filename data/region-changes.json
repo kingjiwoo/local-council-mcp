@@ -1,0 +1,97 @@
+{
+ "asOf": "2026-12-20",
+ "source": "지방재정365 세부사업별 세출현황(QWGJK) 2026-06-30·2026-07-01·2026-12-18 기준일의 실제 자치단체 코드와 이름(scripts/check-regions.ts로 확인)",
+ "note": "data/regions.json(지방재정365 2026회계연도 목록)에 덧씌운다. 새 자치단체의 공식 인구는 아직 없어 null(미확인)로 둔다.",
+ "add": [
+  {
+   "lafCd": "2811500",
+   "name": "인천광역시 영종구",
+   "shortName": "영종구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": null,
+   "since": "20260701"
+  },
+  {
+   "lafCd": "2812500",
+   "name": "인천광역시 제물포구",
+   "shortName": "제물포구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": null,
+   "since": "20260701"
+  },
+  {
+   "lafCd": "2818500",
+   "name": "인천광역시 검단구",
+   "shortName": "검단구",
+   "level": "기초",
+   "kind": "구",
+   "provinceCd": "2800000",
+   "population": null,
+   "since": "20260701",
+   "splitFrom": [
+    "2818000"
+   ]
+  },
+  {
+   "lafCd": "6100000",
+   "name": "전남광주통합특별시",
+   "shortName": "전남광주",
+   "level": "광역",
+   "kind": "특별시",
+   "provinceCd": "6100000",
+   "waLafCd": "1300000",
+   "population": null,
+   "populationFrom": [
+    "2900000",
+    "4600000"
+   ],
+   "since": "20260701"
+  }
+ ],
+ "update": [
+  {
+   "lafCd": "2811000",
+   "until": "20260630",
+   "successors": [
+    "2812500",
+    "2811500"
+   ]
+  },
+  {
+   "lafCd": "2812000",
+   "until": "20260630",
+   "successors": [
+    "2812500"
+   ]
+  },
+  {
+   "lafCd": "2818000",
+   "name": "인천광역시 서해구",
+   "shortName": "서해구",
+   "formerNames": [
+    "서구"
+   ],
+   "renamedOn": "20260701",
+   "population": null,
+   "changeNote": "2026-07-01에 검단 지역이 검단구로 나뉘어 나가고 이름이 서구에서 서해구로 바뀌었습니다. 자치단체 코드는 그대로라 이어 보지만, 2026년 하반기부터는 검단구 몫이 빠져 전년과 비교하면 줄어 보입니다."
+  },
+  {
+   "lafCd": "2900000",
+   "until": "20260630",
+   "successors": [
+    "6100000"
+   ]
+  },
+  {
+   "lafCd": "4600000",
+   "until": "20260630",
+   "successors": [
+    "6100000"
+   ]
+  }
+ ]
+}

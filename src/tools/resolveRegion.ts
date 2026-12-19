@@ -41,7 +41,7 @@ export function registerResolveRegion(server: McpServer, deps: ServerDeps): void
         const sug = res.suggestions.map((r) => `${r.name}(${r.lafCd})`).join(", ");
         return needInput(
           `'${query}'에 해당하는 자치단체를 찾지 못했습니다.${sug ? ` 비슷한 이름: ${sug}` : ""} ` +
-            "지방재정365 자치단체 목록(광역 17, 기초 226) 기준입니다. 제주·세종에는 기초자치단체가 없습니다.",
+            `지방재정365 자치단체 목록(지금 있는 광역 ${deps.regions.all.filter((x) => x.level === "광역" && !x.until).length}, 기초 ${deps.regions.all.filter((x) => x.level === "기초" && !x.until).length}) 기준입니다. 제주·세종에는 기초자치단체가 없습니다.`,
         );
       }
 
@@ -54,7 +54,11 @@ export function registerResolveRegion(server: McpServer, deps: ServerDeps): void
         "|---|---|",
         `| 구분 | ${r.level} (${r.kind}) |`,
         ...(prov ? [`| 소속 광역 | ${prov.name} (${prov.lafCd}) |`] : []),
-        `| 인구 | ${fmtPop(r.population)} |`,
+        `| 인구 | ${fmtPop(r.population)}${r.populationFrom ? ` (${r.populationFrom.map((c) => deps.regions.get(c)?.name ?? c).join("+")} 공식 인구의 합)` : ""} |`,
+        ...(() => {
+          const note = deps.regions.lifecycle(r.lafCd, Number(new Date().toISOString().slice(0, 4))).note ?? deps.regions.lifecycle(r.lafCd, 9999).empty;
+          return note ? [`| 행정체제 개편 | ${note} |`] : [];
+        })(),
       ];
 
       if (peer_count > 0) {
@@ -75,6 +79,7 @@ function peerRow(r: Region, ratio: number): string {
   return `| ${r.name} | ${r.lafCd} | ${fmtPop(r.population)} | ${(ratio * 100).toFixed(0)}% |`;
 }
 
-function fmtPop(n: number): string {
+function fmtPop(n: number | null): string {
+  if (n == null) return "미확인(새 자치단체라 지방재정365 공식 인구가 아직 없음)";
   return `${n.toLocaleString("ko-KR")}명`;
 }
