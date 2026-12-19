@@ -32,6 +32,7 @@ Claude 앱의 프롬프트(또는 `/` 메뉴)에서 아래를 골라 같은 흐�
 
 - `ordinance_budget_check` (조례 이행 점검): region=도봉구, topic=고립·은둔 청년, keywords=고립,은둔
 - `ordinance_cost_reference` (조례 비용추계 참고자료): region=도봉구, topic=청년 월세 지원
+- `ordinance_amendment_draft` (조례 일부개정안 검토용 초안): region=도봉구, ordinance=고립ㆍ은둔청년 지원, change=지원 대상 나이를 39세까지. 신구조문대비표 왼쪽이 get_ordinance_text 원문과 글자 그대로 같은지, 인용 조문에 확인 결과가 붙는지 봅니다
 - `procedure_check` (의사 절차 점검): region=도봉구, situation=예결위 심사를 거친 예산안을 본회의에서 수정하려 함. 결과에 평가·판정 문구가 없는지, 절차 선택지가 한쪽에 치우치지 않는지 봅니다
 
 ## 기록 예시
