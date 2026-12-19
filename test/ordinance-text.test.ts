@@ -8,7 +8,7 @@ import { normArticleNo } from "../src/tools/getOrdinanceText.js";
 import { fakeLaw } from "./helpers.js";
 
 const fx = (f: string) => readFileSync(new URL(`./fixtures/law/${f}`, import.meta.url), "utf8");
-const TEXTS = { "1871109": fx("ordin_1871109.json"), "2160349": fx("ordin_2160349.json") };
+const TEXTS = { "1871109": fx("ordin_1871109.json"), "2160349": fx("ordin_2160349.json"), "2165313": fx("ordin_2165313.json") };
 
 async function call(args: Record<string, unknown>, search: Record<string, string> = {}, calls: URL[] = []) {
   const server = createServer({ ...defaultDeps(), law: new LawClient({ oc: "x", fetchImpl: fakeLaw(search, TEXTS, calls), backoffMs: 0 }) });
@@ -104,5 +104,22 @@ describe("get_ordinance_text", () => {
     expect(normArticleNo("제35조의2")).toBe("제35조의2");
     expect(normArticleNo("35의2")).toBe("제35조의2");
     expect(normArticleNo("제 7 조")).toBe("제7조");
+  });
+});
+
+describe("이어보기", () => {
+  it("max_chars로 자르고, 안내한 start로 같은 판을 이어 본다", async () => {
+    const first = await call({ seq: "2165313", max_chars: 2000 });
+    const m = first.match(/아직 싣지 않은 조 (\d+)개\. 다음: get_ordinance_text\((\{.*?\})\)/);
+    expect(m).not.toBeNull();
+    const next = JSON.parse(m![2]!) as { seq: string; start: number; max_chars: number };
+    expect(next).toMatchObject({ seq: "2165313", max_chars: 2000 });
+    expect(next.start).toBeGreaterThan(0);
+    const second = await call(next);
+    expect(second).not.toContain("### 목차");
+    const firstNos = [...first.matchAll(/^> (제\d+조)/gm)].map((x) => x[1]);
+    const secondNos = [...second.matchAll(/^> (제\d+조)/gm)].map((x) => x[1]);
+    expect(secondNos[0]).toBe(`제${next.start + 1}조`);
+    expect(secondNos.some((n) => firstNos.includes(n))).toBe(false);
   });
 });
