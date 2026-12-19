@@ -68,6 +68,7 @@ claude mcp add --transport http local-council https://local-council-mcp.vercel.a
 | `ordinance_gap` ✅ | 비교 대상 중 같은 취지 조례(이름 기준)가 있는 곳·찾지 못한 곳, 조례 유무별 관련 예산 비중 |
 | `get_committee_scope` ✅ | 의회 조례에서 상임위 소관 조문 원문, 집행기관 시행규칙에서 국별 소속 과 |
 | `find_funding_basis` ✅ | 구 예산이 막힌 사업의 시·도비 요청 근거: 광역 조례의 재정지원 조항(기초자치단체 대상 여부), 광역 보조금 조례의 기준보조율·부담 조항과 시행규칙 별표의 사업별 보조율, 광역 예산의 관련 사업, 요청 시기. 국비: 「보조금 관리에 관한 법률 시행령」 별표 1 기준보조율, 관련 법률의 국가 보조 조항(`law_queries`), 국고보조 신청 시기 |
+| `check_ordinance_updates` ✅ | 상위 법령(법률·시행령·시행규칙)이 개정됐는데 우리 조례·규칙은 그 뒤로 개정되지 않은 곳(정비 검토 후보). 상위 법령의 최신 개정이 타법개정뿐인 것은 기본으로 뺌, 시행 예정 표시 |
 
 조례 도구 5개는 서버에 법령정보센터 인증값(`LAW_OC`)이 있을 때만 나타납니다. 배포 서버에는 설정돼 있습니다.
 
@@ -149,6 +150,12 @@ claude mcp add --transport http local-council https://local-council-mcp.vercel.a
 ```sh
 node --env-file=.env --import tsx scripts/gen-regions.ts        # 최신 연도
 node --env-file=.env --import tsx scripts/gen-regions.ts 2026   # 연도 지정
+```
+
+`data/law-orgs.json`은 기초자치단체의 국가법령정보센터 기관코드입니다(`check_ordinance_updates`가 씀). 기관코드표가 따로 없어 코드 범위를 불러 보고 조례 이름으로 맞춥니다. 2026-12-20 기준 226곳 중 173곳(서울 25개 구 모두)을 맞췄고, 강원·전북 등 53곳은 아직 못 찾아 그곳에서는 도구가 안내만 합니다.
+
+```sh
+node --env-file=.env --import tsx scripts/gen-law-orgs.ts
 ```
 
 ## 상임위 소관으로 보기
