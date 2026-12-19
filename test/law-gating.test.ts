@@ -38,8 +38,13 @@ async function snapshot(oc?: string) {
         .map((m) => (m.content as { text: string }).text)
         .join("\n")
     : "";
+  const amend = prompts.some((p) => p.name === "ordinance_amendment_draft")
+    ? (await c.getPrompt({ name: "ordinance_amendment_draft", arguments: { region: "도봉구", ordinance: "고립ㆍ은둔청년 지원", change: "지원 대상 나이를 39세까지", reference_seqs: "111, 222" } })).messages
+        .map((m) => (m.content as { text: string }).text)
+        .join("\n")
+    : "";
   await c.close();
-  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check, audit, procedure };
+  return { tools, instructions, desc, body, rules: rules ?? "", prompts: prompts.map((p) => p.name), check, audit, procedure, amend };
 }
 
 describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
@@ -56,6 +61,9 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.prompts).not.toContain("ordinance_budget_check");
     expect(s.prompts).not.toContain("upper_funding_request");
     expect(s.prompts).not.toContain("procedure_check");
+    expect(s.prompts).not.toContain("ordinance_amendment_draft");
+    expect(s.body).toContain("### 다년도 추계 틀 (참고)");
+    expect(s.body).not.toContain("get_ordinance_text");
     expect(s.tools).not.toContain("find_funding_basis");
     expect(s.audit).toContain("departments=['청년미래과', '복지정책과']");
     expect(s.audit).not.toMatch(/check_ordinance_updates|search_ordinance|소관 조례 이행/);
@@ -82,6 +90,13 @@ describe("조례 도구는 법령정보센터 키가 있을 때만", () => {
     expect(s.audit).toContain("check_ordinance_updates(region='도봉구', query=['청년'])");
     expect(s.audit).toContain("**소관 조례 이행·정비**");
     expect(s.prompts).toContain("procedure_check");
+    expect(s.body).toContain("### 검산");
+    expect(s.body).toContain("get_ordinance_text(seq=…, find=['지원', '예산', '보조'])");
+    expect(s.amend).toContain("get_ordinance_text(region='도봉구', name='고립ㆍ은둔청년 지원')");
+    expect(s.amend).toContain("compare_ordinances(seqs=['현행 일련번호', '111', '222']");
+    expect(s.amend).toContain("'[확인 필요]'");
+    expect(s.amend).toContain("| 현 행 | 개 정 안 |");
+    expect(s.amend).toContain("검토용 초안");
     expect(s.procedure).toContain("판단하지 않고, 쓸 수 있는 절차를 모두 나열합니다");
     expect(s.procedure).toContain("search_ordinance(regions=['도봉구'], query='의회 회의규칙', kind='전체')");
     expect(s.procedure).toContain("find=['수정동의', '수정안', '표결', '토론', '공개'], find=['번안', '소관', '예산안']");

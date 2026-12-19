@@ -95,6 +95,8 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
         articles: z.array(z.union([z.string(), z.number()])).max(20).optional().describe("볼 조. 예: [3, '제7조', '35의2']"),
         find: z.array(z.string().min(1)).max(5).optional().describe("이 낱말이 든 조만(띄어쓰기 무시). 예: ['지원 대상', '예산']"),
         include: z.array(z.enum(["부칙", "별표", "제개정이유"])).optional(),
+        start: z.number().int().min(0).default(0).describe("이어보기: 고른 조 중 몇 번째부터 실을지(0부터). 결과 끝의 '다음' 안내 값을 그대로 씀"),
+        max_chars: z.number().int().min(2000).max(MAX_CHARS).default(MAX_CHARS).describe("조문 본문 최대 글자 수. 토큰을 아끼려면 줄이고, 나머지는 start로 이어 봄"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -115,7 +117,11 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
         );
       const t = r.value;
 
-      const { list, missing, mode } = pickArticles(t, args.articles, args.find);
+      const picked = pickArticles(t, args.articles, args.find);
+      const { missing, mode } = picked;
+      // 목차 모드에서 이어보기면 앞 조문만이 아니라 전체 조문에서 이어 감
+      const all = mode === "목차" && args.start > 0 ? t.articles : picked.list;
+      const list = all.slice(args.start);
       const out: string[] = [`## 「${t.name}」`, ""];
       out.push(
         `- 자치단체: ${t.org}`,
@@ -125,7 +131,7 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
       if (t.department) out.push(`- 담당부서: ${t.department}${t.phone ? ` (${t.phone})` : ""}`);
       out.push("");
 
-      if (mode === "목차") {
+      if (mode === "목차" && args.start === 0) {
         out.push("### 목차", t.articles.map((a) => `- ${articleNo(a)}${a.title ? `(${a.title})` : ""}`).join("\n"), "");
         out.push(`조문이 길어 앞 ${list.length}개 조만 싣습니다. 필요한 조는 articles나 find로 다시 부르세요.`, "");
       }
@@ -133,14 +139,19 @@ export function registerGetOrdinanceText(server: McpServer, deps: ServerDeps): v
       let chars = 0;
       const cut: string[] = [];
       for (const a of list) {
-        if (cut.length || (chars + a.text.length > MAX_CHARS && chars > 0)) {
+        if (cut.length || (chars + a.text.length > args.max_chars && chars > 0)) {
           cut.push(articleNo(a));
           continue;
         }
         chars += a.text.length;
         out.push(quote(a), "");
       }
-      if (cut.length) out.push(`분량이 많아 ${cut.length}개 조는 싣지 못했습니다: ${cut.join(", ")}. articles로 나눠 부르세요.`, "");
+      const next = args.start + (list.length - cut.length);
+      const rest = mode === "목차" && args.start === 0 ? t.articles.length - next : cut.length;
+      if (rest > 0) {
+        const call = JSON.stringify({ seq: t.seq, ...(args.articles ? { articles: args.articles } : {}), ...(args.find ? { find: args.find } : {}), start: next, ...(args.max_chars !== MAX_CHARS ? { max_chars: args.max_chars } : {}) });
+        out.push(`아직 싣지 않은 조 ${rest}개. 다음: get_ordinance_text(${call}). 일련번호가 같으면 같은 판의 원문을 이어 봅니다.`, "");
+      }
       if (missing.length) out.push(`이 조례에 없는 조: ${missing.join(", ")}.`, "");
 
       const inc = new Set(args.include ?? []);

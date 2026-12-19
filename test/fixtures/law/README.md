@@ -27,3 +27,5 @@
 | `auth_error.{xml,json}` | 틀린 인증키로 호출했을 때(HTTP 200, '사용자 정보 검증에 실패하였습니다') |
 
 조례가 개정되면 일련번호가 바뀐다. 테스트는 이 시점의 응답을 기준으로 한다.
+| `oldnew_search_car.xml` | lawSearch.do target=oldAndNew query=자동차관리법 시행규칙 (2026-12-20, OC 마스킹) |
+| `oldnew_292991.json` | lawService.do target=oldAndNew MST=292991 신구법 비교. 조문 앞 24개만 남김 |

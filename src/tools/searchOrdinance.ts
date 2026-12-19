@@ -40,6 +40,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
         kind: z.enum(["조례", "규칙", "전체"]).default("조례").describe("자치법규 종류. 규칙은 단체장 규칙(시행규칙 등)"),
         search: z.enum(["이름", "본문"]).default("이름").describe("이름 검색 또는 본문(조문 내용) 검색"),
         limit: z.number().int().min(5).max(100).default(30).describe("표에 보일 최대 개수"),
+        offset: z.number().int().min(0).default(0).describe("이어보기: 앞 결과에서 몇 건 다음부터 보일지. 결과 끝의 '다음' 안내 값을 그대로 씀"),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -84,7 +85,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
           ),
         );
       } else {
-        const shown = found.slice(0, args.limit);
+        const shown = found.slice(args.offset, args.offset + args.limit);
         const head = ["자치단체", "자치법규", "종류", "시행일", "일련번호"];
         if (args.search === "본문") head.push("걸린 곳");
         out.push(
@@ -97,7 +98,12 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
             }),
           ),
         );
-        out.push("", `${found.length}건${found.length > shown.length ? ` 중 ${shown.length}건만 보임(limit을 늘리거나 regions로 좁히세요)` : ""}.`);
+        const end = args.offset + shown.length;
+        out.push(
+          "",
+          `${found.length}건${found.length > shown.length ? ` 중 ${args.offset + 1}~${end}번째` : ""}.` +
+            (end < found.length ? ` 다음: 같은 인자에 offset=${end}로 다시 부르면 ${end + 1}번째부터 봅니다.` : ""),
+        );
         out.push("조문 원문과 담당부서는 get_ordinance_text(seq=일련번호)로 봅니다.");
       }
       out.push(

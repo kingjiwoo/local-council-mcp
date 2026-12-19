@@ -71,6 +71,18 @@ export interface LinkRow {
   lawEff: string;
 }
 
+/** 한 법령의 최근 개정 전후 대비 */
+export interface LawChanges {
+  name: string;
+  newSeq: string;
+  promulgated: string;
+  effective: string;
+  revision: string;
+  oldEffective: string;
+  /** 바뀐 조(개정 뒤 표제 기준, 삭제된 조는 개정 전 표제) */
+  changed: string[];
+}
+
 export interface OrdinArticle {
   title: string;
   text: string;
@@ -226,6 +238,25 @@ export class LawClient {
   }
 
   /** 국가 법령 본문. seq는 법령일련번호(MST). 조례 본문과 같은 모양으로 돌려준다(org는 소관부처) */
+  /** 신구법 비교: 법령 이름으로 현행 판의 신구법 일련번호를 찾고, 그 판과 직전 판의 조문 대비를 받는다 */
+  async lawChanges(name: string): Promise<LawOutcome<LawChanges>> {
+    const params = new URLSearchParams({ target: "oldAndNew", type: "XML", query: name, display: "20" });
+    const found = await this.cached(`on:${params}`, SEARCH_TTL, "lawSearch.do", async () => {
+      const r = await this.get("lawSearch.do", params);
+      if (r.kind !== "ok") return r;
+      return parseOldNewSearchXml(r.value);
+    });
+    if (found.kind !== "ok") return found;
+    const hit = found.value.find((x) => x.name === name);
+    if (!hit) return { kind: "empty" };
+    const svc = new URLSearchParams({ target: "oldAndNew", type: "JSON", MST: hit.seq });
+    return this.cached(`ot:${hit.seq}`, TEXT_TTL, "lawService.do", async () => {
+      const r = await this.get("lawService.do", svc);
+      if (r.kind !== "ok") return r;
+      return parseOldNewJson(r.value);
+    });
+  }
+
   async getLaw(seq: string): Promise<LawOutcome<OrdinText>> {
     const params = new URLSearchParams({ target: "law", type: "JSON", MST: seq });
     return this.cached(`lt:${seq}`, TEXT_TTL, "lawService.do", async () => {
@@ -562,4 +593,64 @@ export function parseLinkXml(xml: string): LawOutcome<{ total: number; items: Li
   }
   if (!items.length) return { kind: "empty" };
   return { kind: "ok", value: { total: total || items.length, items } };
+}
+
+export function parseOldNewSearchXml(xml: string): LawOutcome<{ seq: string; name: string }[]> {
+  if (!/<OldAndNewLawSearch[\s>]/.test(xml)) return unavailable("law", "FORMAT", "신구법 비교 목록 형식이 아닙니다");
+  const out: { seq: string; name: string }[] = [];
+  for (const m of xml.matchAll(/<oldAndNew(?:\s[^>]*)?>([\s\S]*?)<\/oldAndNew>/g)) {
+    const b = m[1]!;
+    if (tag(b, "현행연혁코드") && tag(b, "현행연혁코드") !== "현행") continue;
+    const seq = tag(b, "신구법일련번호");
+    if (seq) out.push({ seq, name: tag(b, "신구법명") });
+  }
+  return out.length ? { kind: "ok", value: out } : { kind: "empty" };
+}
+
+const plain = (s: string) => s.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+const UNCHANGED = /\((현행과 같음|생\s*략)\)/;
+const HEADING = /^(제\d+조(?:의\d+)?)\s*(\([^)]*\))?/;
+
+export function parseOldNewJson(raw: string): LawOutcome<LawChanges> {
+  let j: any;
+  try {
+    j = JSON.parse(raw);
+  } catch {
+    return unavailable("law", "FORMAT", "신구법 비교 본문이 JSON이 아닙니다");
+  }
+  const s = j?.OldAndNewService;
+  if (!s?.신조문목록) return unavailable("law", "FORMAT", "신구법 비교 본문 형식이 아닙니다");
+  const list = (x: any): { content: string }[] => (Array.isArray(x?.조문) ? x.조문 : x?.조문 ? [x.조문] : []);
+  const nu = list(s.신조문목록);
+  const ol = list(s.구조문목록);
+  const changed: string[] = [];
+  let curNew = "";
+  let curOld = "";
+  for (let i = 0; i < Math.max(nu.length, ol.length); i++) {
+    const n = plain(String(nu[i]?.content ?? ""));
+    const o = plain(String(ol[i]?.content ?? ""));
+    const hn = n.match(HEADING);
+    const ho = o.match(HEADING);
+    if (hn) curNew = `${hn[1]}${hn[2] ?? ""}`;
+    if (ho) curOld = `${ho[1]}${ho[2] ?? ""}`;
+    const same = n === o || (UNCHANGED.test(n) && UNCHANGED.test(o) && n.replace(UNCHANGED, "") === o.replace(UNCHANGED, ""));
+    if (same) continue;
+    const deleted = /^(<?\s*삭\s*제\s*>?)$/.test(n) || n === "";
+    const head = deleted ? curOld : curNew || curOld;
+    if (head && !changed.includes(head)) changed.push(head);
+  }
+  const ni = s.신조문_기본정보 ?? {};
+  const oi = s.구조문_기본정보 ?? {};
+  return {
+    kind: "ok",
+    value: {
+      name: String(ni.법령명 ?? ""),
+      newSeq: String(ni.법령일련번호 ?? ""),
+      promulgated: String(ni.공포일자 ?? ""),
+      effective: String(ni.시행일자 ?? ""),
+      revision: String(ni.제개정구분명 ?? ""),
+      oldEffective: String(oi.시행일자 ?? ""),
+      changed,
+    },
+  };
 }
