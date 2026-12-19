@@ -210,7 +210,11 @@ describe("프롬프트와 리소스", () => {
     const g = await c.readResource({ uri: "council://glossary" });
     expect((g.contents[0] as { text: string }).text).toContain("예산현액");
     const l = await c.readResource({ uri: "council://data-limits" });
-    expect((l.contents[0] as { text: string }).text).toContain("불용액과 다음 해 이월액");
+    const lt = (l.contents[0] as { text: string }).text;
+    expect(lt).toContain("불용액과 다음 해 이월액");
+    expect(lt).toContain("금액 단위는 원입니다");
+    expect(lt).toContain("의회에 낸 예산안");
+    expect((g.contents[0] as { text: string }).text).toContain("예산안");
     const { resources } = await c.listResources();
     expect(resources.map((r) => r.uri)).toContain("council://councils/dobong");
     const d = await c.readResource({ uri: "council://councils/dobong" });

@@ -167,7 +167,11 @@ export class FinanceData {
   ): Promise<{ kind: "ok"; ymd: string } | { kind: "empty"; reason: string } | Unavailable> {
     const today = todayKst(this.now());
     const thisYear = Number(today.slice(0, 4));
-    if (fyr > thisYear) return { kind: "empty", reason: `${fyr}회계연도는 아직 시작되지 않아 자료가 없습니다.` };
+    if (fyr > thisYear)
+      return {
+        kind: "empty",
+        reason: `${fyr}회계연도는 아직 시작되지 않아 자료가 없습니다. 의회가 심사 중인 예산안이나 의결된 ${fyr}년 본예산은 지방재정365 세부사업 자료에 회계연도가 시작된 뒤에 나옵니다. 그 전에는 집행부 예산서(예산안 책자)로 확인하세요`,
+      };
 
     // 지난 해: 12월 31일. 올해: 어제부터 최대 10일 전까지 거슬러 올라간다.
     const candidates =

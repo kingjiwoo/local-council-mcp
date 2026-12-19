@@ -30,7 +30,8 @@ describe("FinanceData", () => {
   it("아직 시작 안 한 해와 2016년 이전은 '없음'", async () => {
     const client = new LofinClient({ apiKey: "k", fetchImpl: fakeHub({}), backoffMs: 0 });
     const f = new FinanceData(client, { now: () => NOW });
-    expect((await f.year("1120000", 2027)).kind).toBe("empty");
+    const next = await f.year("1120000", 2027);
+    expect(next.kind === "empty" && next.reason).toContain("예산안 책자");
     const old = await f.year("1120000", 2015);
     expect(old.kind === "empty" && old.reason).toContain("2016");
   });
