@@ -1,3 +1,4 @@
+import { type Cache, cacheFromEnv } from "./cache/store.js";
 import { LawClient } from "./law/client.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { loadCouncils } from "./councils/load.js";
@@ -52,13 +53,17 @@ export interface ServerDeps {
   councils: Map<string, Council>;
   regions: RegionIndex;
   finance: FinanceData;
+  /** 메모리·공유 저장소. 없으면 각 클라이언트가 자기 메모리만 쓴다 */
+  cache?: Cache;
 }
 
 export function defaultDeps(): ServerDeps {
-  const lofin = new LofinClient({ apiKey: config.lofinApiKey });
+  const cache = cacheFromEnv();
+  const lofin = new LofinClient({ apiKey: config.lofinApiKey, cache });
   return {
+    cache,
     lofin,
-    law: new LawClient({ oc: config.lawOc }),
+    law: new LawClient({ oc: config.lawOc, cache }),
     councils: loadCouncils(config.councilsDir),
     regions: RegionIndex.fromFile(config.regionsPath),
     finance: new FinanceData(lofin),
