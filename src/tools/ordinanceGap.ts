@@ -27,7 +27,7 @@ export function registerOrdinanceGap(server: McpServer, deps: ServerDeps): void 
         "같은 취지라도 자치단체마다 이름이 달라(예: '고립ㆍ은둔청년 지원', '은둔형 외톨이 지원', '사회적 고립청년 지원') 한 검색어로는 많이 놓칩니다. alt_queries에 다른 이름을 2~4개 넣어 함께 찾으세요(짧은 핵심 낱말이 잘 걸림). 결과의 조례명을 보고 취지가 다른 것은 빼고 전하세요.",
         "이름 검색이라 '찾지 못함'은 '조례가 없다'가 아닙니다. '이름 검색에서 찾지 못함'으로 전하세요.",
         "예산은 keywords·field·part·departments를 주면 compare_regions와 같은 방식으로 계산합니다. 조례 유무와 예산의 차이는 상관관계일 뿐 조례 때문이라고 말하지 마세요.",
-        "비교 대상은 compare_regions와 같습니다(base+group 또는 regions). 한 자치단체에 그 조례가 있는지만 볼 때도 regions=['도봉구']로 씁니다.",
+        "비교 대상은 compare_regions와 같습니다(base+group 또는 regions). 한 자치단체의 조례를 찾거나 본문 낱말로 찾을 때는 search_ordinance를 씁니다.",
       ].join(" "),
       inputSchema: {
         query: z.string().min(1).describe("조례 이름 검색어. 예: '고립 은둔 청년', '고독사 예방'"),
