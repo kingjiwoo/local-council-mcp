@@ -66,13 +66,14 @@ export function defaultDeps(): ServerDeps {
   const lofinLimit = limitFromEnv("PUBLIC_DAILY_LIMIT_LOFIN");
   const lawLimit = limitFromEnv("PUBLIC_DAILY_LIMIT_LAW");
   const lofin = new LofinClient({ apiKey: config.lofinApiKey, cache, ...(lofinLimit ? { quota: publicQuota(cache, "lofin", lofinLimit) } : {}) });
+  const regions = RegionIndex.fromFile(config.regionsPath, config.regionChangesPath);
   return {
     cache,
     lofin,
     law: new LawClient({ oc: config.lawOc, cache, ...(lawLimit ? { quota: publicQuota(cache, "law", lawLimit) } : {}) }),
     councils: loadCouncils(config.councilsDir),
-    regions: RegionIndex.fromFile(config.regionsPath),
-    finance: new FinanceData(lofin),
+    regions,
+    finance: new FinanceData(lofin, { lifecycle: (cd, fyr) => regions.lifecycle(cd, fyr) }),
   };
 }
 

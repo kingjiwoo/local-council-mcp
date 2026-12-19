@@ -80,7 +80,7 @@ export function pickRegion(regions: RegionIndex, query: string): { region: Regio
   if (r.kind === "ambiguous") {
     return {
       message:
-        `'${query}'에 해당하는 자치단체가 여러 곳입니다: ${r.candidates.map((c) => c.name).join(", ")}. ` +
+        `'${query}'에 해당하는 자치단체가 여러 곳입니다: ${r.candidates.map((c) => c.name + (c.until ? `(${c.until.slice(0, 4)}-${c.until.slice(4, 6)}-${c.until.slice(6)}까지)` : c.formerNames?.length ? `(옛 ${c.formerNames.join("·")})` : "")).join(", ")}. ` +
         "어느 곳인지 사용자에게 물어본 뒤 광역 이름을 붙여 다시 조회하세요(예: '서울 중구').",
     };
   }
