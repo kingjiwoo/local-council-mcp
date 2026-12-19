@@ -101,15 +101,15 @@ describe("get_committee_scope", () => {
     expect(t).toContain("IP");
   });
 
-  it("조례를 못 찾으면 '없다'고 하지 않고 [UNCONFIRMED]", async () => {
+  it("조례를 못 찾으면 '없다'고 하지 않고 [NO_MATCH]", async () => {
     const t = await call(deps({ oc: "x", search: {} }), { region: "강북구" });
-    expect(t).toContain("[UNCONFIRMED]");
+    expect(t).toContain("[NO_MATCH]");
     expect(t).toContain("단정하지 마세요");
   });
 
   it("다른 자치단체의 같은 이름 의회 조례는 고르지 않는다", async () => {
     // 강동구로 물었는데 검색 결과에는 도봉구 것만 있으면 못 찾음
     const t = await call(deps({ oc: "x", search: { "강동구의회 기본 조례": fx("search_dobong_uihoe_basic.xml") } }), { region: "강동구" });
-    expect(t).toContain("[UNCONFIRMED]");
+    expect(t).toContain("[NO_MATCH]");
   });
 });

@@ -166,12 +166,12 @@ export class LawClient {
         const res = await this.fetchImpl(url, { signal: AbortSignal.timeout(this.timeoutMs) });
         const body = await res.text();
         if (!res.ok) {
-          last = unavailable("law", "HTTP", `HTTP ${res.status}`);
+          last = unavailable("law", "HTTP", `HTTP ${res.status}`, res.status);
           if (res.status >= 500) continue;
           return last;
         }
         if (!body.trim()) {
-          last = unavailable("law", "FORMAT", "빈 응답");
+          last = unavailable("law", "EMPTY_BODY", "빈 응답");
           continue;
         }
         if (body.length < 2000 && body.includes("사용자 정보 검증에 실패")) {

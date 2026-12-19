@@ -15,7 +15,7 @@ import {
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatDiffEok, formatEok, formatPct, formatRate, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { committeeScope, noYearData, pickRegion, text } from "./common.js";
+import { committeeScope, notice, noYearData, pickRegion, text } from "./common.js";
 
 export const filterInputs = {
   scope: z
@@ -76,14 +76,14 @@ export function registerGetBudget(server: McpServer, deps: ServerDeps): void {
     },
     async (args) => {
       const picked = pickRegion(deps.regions, args.region);
-      if ("message" in picked) return text(picked.message, true);
+      if ("message" in picked) return notice(picked);
       const region = picked.region;
       const year = args.year ?? deps.finance.currentYear();
       const filter = toFilter(args);
       let committeeNote: string | undefined;
       if (args.committee) {
         const cs = committeeScope(deps.councils, region, args.committee, deps.law.hasKey);
-        if ("message" in cs) return text(cs.message, true);
+        if ("message" in cs) return notice(cs);
         filter.departments = cs.departments;
         filter.fieldCodes = cs.fieldCodes;
         filter.label = cs.label;

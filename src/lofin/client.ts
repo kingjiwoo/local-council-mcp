@@ -121,6 +121,7 @@ export class LofinClient {
 
     let lastError = "알 수 없는 오류";
     let lastCode = "NETWORK";
+    let lastStatus: number | undefined;
     for (let attempt = 0; attempt < this.retries; attempt++) {
       if (attempt > 0 && this.backoffMs > 0) await sleep(this.backoffMs * attempt);
       try {
@@ -131,18 +132,20 @@ export class LofinClient {
         if (!res.ok) {
           lastError = `HTTP ${res.status}`;
           lastCode = "HTTP";
+          lastStatus = res.status;
           if (res.status >= 500) continue;
-          return { outcome: unavailable("lofin", "HTTP", lastError) };
+          return { outcome: unavailable("lofin", "HTTP", lastError, res.status) };
         }
         const body: unknown = await res.json();
         return { outcome: parseHubResponse(dataset, body) };
       } catch (e) {
         lastError = e instanceof Error ? e.message : String(e);
         lastCode = "NETWORK";
+        lastStatus = undefined;
       }
     }
     return {
-      outcome: unavailable("lofin", lastCode, `지방재정365 응답을 받지 못했습니다 (${lastError}).`),
+      outcome: unavailable("lofin", lastCode, `지방재정365 응답을 받지 못했습니다 (${lastError}).`, lastStatus),
     };
   }
 }
