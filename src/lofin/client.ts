@@ -44,6 +44,9 @@ export interface LofinClientOptions {
   quota?: () => Promise<boolean>;
 }
 
+/** 한 번의 fetchAll에서 동시에 받는 쪽 수 */
+const PAGE_CONCURRENCY = 4;
+
 /** 같은 키·같은 요청이 동시에 오면 한 번만 부른다(인스턴스 안) */
 const inflight = new Inflight<PageResult>();
 const deadline = () =>
@@ -115,30 +118,38 @@ export class LofinClient {
   ): Promise<FetchOutcome> {
     const pageSize = Math.min(opts.pageSize ?? MAX_PAGE_SIZE, MAX_PAGE_SIZE);
     const maxPages = opts.maxPages ?? 50;
-    const rows: Row[] = [];
-    let total = 0;
 
-    for (let page = 1; page <= maxPages; page++) {
-      const { outcome } = await this.fetchPage(dataset, params, page, pageSize);
-      if (outcome.kind === "unavailable") return outcome;
-      if (outcome.kind === "empty") {
-        if (page === 1) return outcome;
-        break;
+    // 첫 쪽에서 전체 건수를 알고, 나머지 쪽은 동시에 받는다(PAGE_CONCURRENCY개씩, 전체 상한은 upstreamGate)
+    const first = (await this.fetchPage(dataset, params, 1, pageSize)).outcome;
+    if (first.kind !== "ok") return first;
+    const total = first.total;
+    // 인증키가 없으면 허브는 표본 5건만 준다. 이때 전체를 받았다고 착각하지 않게 막는다.
+    if (!this.hasKey && first.rows.length < total) {
+      return unavailable(
+        "lofin",
+        "NO_KEY",
+        `인증키가 없어 전체 ${total}건 중 표본 ${first.rows.length}건만 받았습니다. 서버에 LOFIN365_API_KEY를 설정해야 합니다.`,
+      );
+    }
+    const pages = first.rows.length < pageSize ? 1 : Math.ceil(total / pageSize);
+    if (pages > maxPages) {
+      return unavailable("lofin", "TOO_MANY_PAGES", `결과가 너무 많아(${total}건) 일부만 받았습니다. 조회 범위를 좁혀야 합니다.`);
+    }
+    const rest: FetchOutcome[] = new Array(Math.max(0, pages - 1));
+    let next = 2;
+    const worker = async () => {
+      while (next <= pages) {
+        const page = next++;
+        rest[page - 2] = (await this.fetchPage(dataset, params, page, pageSize)).outcome;
+        if (rest[page - 2]!.kind === "unavailable") next = pages + 1; // 하나라도 못 받으면 더 부르지 않는다
       }
-      total = outcome.total;
-      rows.push(...outcome.rows);
-      // 인증키가 없으면 허브는 표본 5건만 준다. 이때 전체를 받았다고 착각하지 않게 막는다.
-      if (!this.hasKey && rows.length < total) {
-        return unavailable(
-          "lofin",
-          "NO_KEY",
-          `인증키가 없어 전체 ${total}건 중 표본 ${rows.length}건만 받았습니다. 서버에 LOFIN365_API_KEY를 설정해야 합니다.`,
-        );
-      }
-      if (outcome.rows.length < pageSize || rows.length >= total) break;
-      if (page === maxPages && rows.length < total) {
-        return unavailable("lofin", "TOO_MANY_PAGES", `결과가 너무 많아(${total}건) 일부만 받았습니다. 조회 범위를 좁혀야 합니다.`);
-      }
+    };
+    await Promise.all(Array.from({ length: Math.min(PAGE_CONCURRENCY, pages - 1) }, worker));
+    const rows: Row[] = [...first.rows];
+    for (const o of rest) {
+      if (!o) continue;
+      if (o.kind === "unavailable") return o;
+      if (o.kind === "ok") rows.push(...o.rows); // 뒤 쪽 순서대로(dedup은 뒤 값을 남김)
     }
 
     const deduped = opts.dedupKeys ? dedup(rows, opts.dedupKeys) : rows;

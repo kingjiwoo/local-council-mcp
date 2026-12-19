@@ -151,6 +151,16 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
       ]);
       if (ord.kind === "unavailable" && sub.kind === "unavailable") return failed(`${province.name} 조례 검색`, ord);
 
+      // 3절(보조금 조례 본문·시행규칙 보조율)은 2절을 기다리지 않고 미리 받기 시작한다
+      const subPick =
+        sub.kind === "unavailable"
+          ? undefined
+          : [...sub.value.items.values()]
+              .filter((it) => isOrgOf(province, it.org) && /보조금/.test(it.name) && !/의회/.test(it.name))
+              .sort((a, b) => Number(/관리/.test(b.name)) - Number(/관리/.test(a.name)))[0];
+      const subText = subPick ? deps.law.getOrdinance(subPick.seq) : undefined;
+      const subRule = subPick ? ruleRates(deps, province, subPick, args.keywords) : undefined;
+
       const out: string[] = [`## 시·도비 요청 근거: ${region.name} '${args.keywords.join("', '")}' 사업`, "", `- 광역: ${province.name}`, `- 예산 회계연도: ${year}`];
 
       // 1. 우리 구 사업과 재원
@@ -183,8 +193,10 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
             `찾지 못함 [NO_MATCH]: ${province.name} 조례 이름에서 '${queries.join("', '")}'를 찾지 못했습니다. 이름이 다를 수 있으니 search_ordinance(regions=['${province.name}'], search='본문')로 다시 찾아보세요. 찾지 못했다고 광역 조례가 없다고 단정할 수 없습니다.`,
           );
         }
-        for (const it of mine) {
-          const t = await deps.law.getOrdinance(it.seq);
+        // 조례 본문은 동시에 받는다
+        const texts = await Promise.all(mine.map((it) => deps.law.getOrdinance(it.seq)));
+        for (const [i, it] of mine.entries()) {
+          const t = texts[i]!;
           out.push("", `**「${it.name}」** (시행 ${formatYmd8(it.effective)}, 일련번호 ${it.seq})`);
           if (t.kind === "unavailable") {
             out.push(unconfirmed("본문", t));
@@ -210,13 +222,10 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
       out.push("", `### 3. ${province.name} 보조금 조례의 기준보조율·부담 조항`);
       if (sub.kind === "unavailable") out.push("", unconfirmed(`${province.name} 보조금 조례`, sub));
       else {
-        const cands = [...sub.value.items.values()]
-          .filter((it) => isOrgOf(province, it.org) && /보조금/.test(it.name) && !/의회/.test(it.name))
-          .sort((a, b) => Number(/관리/.test(b.name)) - Number(/관리/.test(a.name)));
-        const pick = cands[0];
+        const pick = subPick;
         if (!pick) out.push("", `찾지 못함 [NO_MATCH]: ${province.name} 보조금 조례를 이름 검색에서 찾지 못했습니다. search_ordinance(regions=['${province.name}'], query='보조금')로 확인하세요.`);
         else {
-          const t = await deps.law.getOrdinance(pick.seq);
+          const t = await subText!;
           out.push("", `**「${pick.name}」** (시행 ${formatYmd8(pick.effective)}, 일련번호 ${pick.seq})`);
           if (t.kind === "unavailable") out.push(unconfirmed("본문", t));
           else if (t.kind === "ok") {
@@ -224,7 +233,7 @@ export function registerFindFundingBasis(server: McpServer, deps: ServerDeps): v
             if (!arts.length) out.push("기준보조율·부담 조항을 찾지 못했습니다. get_ordinance_text로 전문을 확인하세요.");
             for (const a of arts) out.push("", `${articleNo(a)}(${a.title})`, quote(a.text));
           }
-          out.push(...(await ruleRates(deps, province, pick, args.keywords)));
+          out.push(...(await subRule!));
         }
       }
 

@@ -44,28 +44,34 @@ export async function collectOrdinances(
   queries: string[],
   opts: { knd?: string; org?: string; search?: 1 | 2; maxPages?: number },
 ): Promise<{ kind: "ok"; value: Collected } | Unavailable> {
-  const items = new Map<string, OrdinItem>();
-  const searches: GapSearch[] = [];
   const maxPages = opts.maxPages ?? MAX_PAGES;
-  for (const query of queries) {
+  // 검색어끼리는 동시에, 한 검색어의 쪽은 차례로(전체 건수를 보고 멈춘다)
+  const one = async (query: string) => {
     let total = 0;
     let fetched = 0;
+    const found: OrdinItem[] = [];
+    let firstFail: Unavailable | undefined;
     for (let page = 1; page <= maxPages; page++) {
       const r = await law.searchOrdinance({ query, knd: opts.knd, search: opts.search, display: 100, page, org: opts.org });
       if (r.kind === "unavailable") {
-        if (page === 1 && !searches.length) return r;
+        if (page === 1) firstFail = r;
         total = Math.max(total, fetched + 1); // 받지 못한 부분이 있음
         break;
       }
       if (r.kind === "empty") break;
       total = r.value.total;
       fetched += r.value.items.length;
-      for (const it of r.value.items) items.set(it.seq, it);
+      found.push(...r.value.items);
       if (page * 100 >= total) break;
     }
-    searches.push({ query, total, fetched });
-  }
-  return { kind: "ok", value: { items, searches } };
+    return { search: { query, total, fetched }, found, firstFail };
+  };
+  const results = await Promise.all(queries.map(one));
+  // 첫 검색어 첫 쪽부터 받지 못하면 전체를 확인하지 못한 것으로 본다(차례로 받던 때와 같은 규칙)
+  if (results[0]?.firstFail) return results[0].firstFail;
+  const items = new Map<string, OrdinItem>();
+  for (const r of results) for (const it of r.found) items.set(it.seq, it);
+  return { kind: "ok", value: { items, searches: results.map((r) => r.search) } };
 }
 
 export async function ordinanceGap(
