@@ -179,6 +179,59 @@ ${COMMON_RULES}
 `.trim()),
   );
 
+  // D-2. 결산·행정사무감사: 부서 한 곳을 한 장으로
+  server.registerPrompt(
+    "audit_briefing",
+    {
+      title: "부서별 감사 브리핑 (결산·행정사무감사)",
+      description:
+        "한 부서의 예산 증감, 집행률·미집행·연속 저집행, 5년 추이, 소관 조례의 이행과 정비 후보를 한 장으로 모으고, 자료요구 목록과 질의 문장을 뽑습니다. 결산 심사·행정사무감사 준비용.",
+      argsSchema: {
+        region: z.string().describe("자치단체. 예: 도봉구"),
+        department: z.string().describe("부서 이름 일부, 쉼표로 여러 개. 예: 청년미래과 / 복지정책과,어르신복지과"),
+        topic: z.string().optional().describe("부서 소관 주제 낱말, 쉼표로 구분(조례 찾기용). 예: 청년,고립"),
+        year: z.string().optional().describe("예산 회계연도. 생략하면 올해(집행은 지난 회계연도)"),
+      },
+    },
+    ({ region, department, topic, year }) => {
+      const depts = `[${department.split(",").map((d) => `'${d.trim()}'`).join(", ")}]`;
+      const topics = topic ? `[${topic.split(",").map((t) => `'${t.trim()}'`).join(", ")}]` : undefined;
+      const y = year ? `, year=${year}` : "";
+      const lawSteps = opts.law
+        ? `
+5. 소관 조례: search_ordinance(regions=['${region}'], query=${topics ? "주제 낱말" : "부서 소관 주제의 핵심 낱말"})로 찾고, get_ordinance_text로 담당부서가 이 부서인지와 지원·책무·실태조사 조항을 확인합니다. 조항마다 1~4의 사업이 붙어 있는지 맞춥니다.
+6. 조례 정비 후보: check_ordinance_updates(region='${region}'${topics ? `, query=${topics}` : ""})로 상위 법령이 바뀌었는데 그대로인 소관 조례를 봅니다.`
+        : "";
+      return msg(`
+${region} ${department}에 대한 결산 심사·행정사무감사 브리핑을 한 장으로 만들어 주세요. 웹 검색은 쓰지 말고 이 서버 도구로만 확인합니다.
+
+## 순서
+1. get_budget(region='${region}'${y}, departments=${depts}, group_by='세부사업', top=30): 올해 예산, 전년 대비 증감, 신규·급증·급감·전년만 사업, 재원과 매칭 부담. 조회된 부서 이름이 맞는지 먼저 봅니다.
+2. get_execution(region='${region}', departments=${depts}, min_cash_eok=0.5, lookback_years=3): 지난 회계연도 집행률, 미집행액, 이월·불용 추정, 3년 연속 저집행 사업.
+3. get_budget(region='${region}'${y}, departments=${depts}, group_by='부서', compare_prev=false, trend_from=회계연도-4): 부서 예산 5년 추이.
+4. 필요하면 compare_regions(base='${region}', group='province_all', keywords=[핵심 사업 낱말])로 같은 광역 다른 자치단체와 비교합니다.${lawSteps}
+
+## 결과물 양식
+### 감사 브리핑: ${region} ${department}
+**부서 한눈에**
+| 항목 | 값 | 기준일 |
+(올해 예산, 전년 대비, 지난해 집행률, 미집행액, 사업 수, 재원 구성, 5년 추이 한 줄)
+
+**짚어 볼 지점** (3~5개, 수치 근거와 함께. 예: 3년 연속 집행률 40% 미만인데 올해 예산 +30%)
+
+${opts.law ? "**소관 조례 이행·정비**: 조례 조항 ↔ 관련 사업·예산, 상위 법령 개정 뒤 그대로인 조례\n\n" : ""}**자료요구 목록**
+| 요구 자료 | 사유(위 지점과 연결) | 기한 |
+
+**질의 문장** 3개 (사실 확인형으로, 평가·단정 없이)
+
+- 공개 데이터로 알 수 없는 것(세부 집행 내역, 계약, 인력, 성과지표)은 '자료요구 필요'로 적습니다.
+- 사업명 기준 매칭이라 부서 이름·사업명이 바뀐 사업은 신규/전년만으로 잘못 잡힐 수 있으니 단정하지 말고 집행부에 확인할 점으로 둡니다.
+
+${COMMON_RULES}
+`.trim());
+    },
+  );
+
   // E. 조례 ↔ 예산 (법령정보센터 키가 있을 때만)
   if (!opts.law) return;
   server.registerPrompt(

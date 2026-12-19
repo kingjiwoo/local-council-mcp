@@ -196,7 +196,7 @@ describe("프롬프트와 리소스", () => {
   it("업무 프롬프트 4개", async () => {
     const c = await client();
     const { prompts } = await c.listPrompts();
-    expect(prompts.map((p) => p.name).sort()).toEqual(["budget_questions", "data_request", "ordinance_cost_reference", "speech_evidence"]);
+    expect(prompts.map((p) => p.name).sort()).toEqual(["audit_briefing", "budget_questions", "data_request", "ordinance_cost_reference", "speech_evidence"]);
     const p = await c.getPrompt({ name: "data_request", arguments: { region: "도봉구", committee: "복지건설위원회" } });
     const t = (p.messages[0]!.content as { text: string }).text;
     expect(t).toContain("get_execution(region='도봉구', committee='복지건설위원회')");
