@@ -7,7 +7,7 @@ import { collectOrdinances } from "../law/gap.js";
 import { commonOrgCode, isOrgOf } from "../law/orgs.js";
 import type { ServerDeps } from "../mcp-server.js";
 import type { Region } from "../regions/types.js";
-import { pickRegion, text } from "./common.js";
+import { pickRegion, text, unconfirmed } from "./common.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
 /** 지역을 좁히면 광역 하나 안이라 3쪽(300건)이면 거의 다 본다. 전국은 결과가 많아 앞쪽만 본다 */
@@ -65,7 +65,7 @@ export function registerSearchOrdinance(server: McpServer, deps: ServerDeps): vo
         search: args.search === "본문" ? 2 : 1,
         maxPages: targets.length ? PAGES_REGION : PAGES_NATION,
       });
-      if (c.kind === "unavailable") return text(`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${where} ${qLabel} 자치법규 검색. ${c.reason}.`);
+      if (c.kind === "unavailable") return text(unconfirmed(`${where} ${qLabel} 자치법규 검색`, c));
       const { items, searches } = c.value;
 
       let found: OrdinItem[] = [...items.values()];

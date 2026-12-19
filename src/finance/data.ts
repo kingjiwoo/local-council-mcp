@@ -4,6 +4,7 @@
  */
 import type { FetchOutcome, LofinClient, Row } from "../lofin/client.js";
 import { DATASETS } from "../lofin/datasets.js";
+import type { Unavailable } from "../outcome.js";
 
 export type AcctType = "일반회계" | "특별회계" | "기금";
 
@@ -34,7 +35,7 @@ export interface BizRow {
 export type YearData =
   | { kind: "ok"; fyr: number; asOf: string; rows: BizRow[] }
   | { kind: "empty"; fyr: number; reason: string }
-  | { kind: "unavailable"; fyr: number; reason: string };
+  | (Unavailable & { fyr: number });
 
 export function acctTypeOf(name: string): AcctType {
   if (name.includes("기금")) return "기금";
@@ -143,7 +144,7 @@ export class FinanceData {
       { fyr, exe_ymd: asOf.ymd, laf_cd: lafCd },
       { dedupKeys: [...DATASETS.QWGJK.rowKey] },
     );
-    if (out.kind === "unavailable") return { kind: "unavailable", fyr, reason: out.reason };
+    if (out.kind === "unavailable") return { ...out, fyr };
     if (out.kind === "empty") return { kind: "empty", fyr, reason: `${fyr}년 세부사업 자료가 없습니다.` };
     return { kind: "ok", fyr, asOf: asOf.ymd, rows: out.rows.map(normalize) };
   }
@@ -151,7 +152,7 @@ export class FinanceData {
   private async findAsOf(
     lafCd: string,
     fyr: number,
-  ): Promise<{ kind: "ok"; ymd: string } | { kind: "empty" | "unavailable"; reason: string }> {
+  ): Promise<{ kind: "ok"; ymd: string } | { kind: "empty"; reason: string } | Unavailable> {
     const today = todayKst(this.now());
     const thisYear = Number(today.slice(0, 4));
     if (fyr > thisYear) return { kind: "empty", reason: `${fyr}회계연도는 아직 시작되지 않아 자료가 없습니다.` };
@@ -163,7 +164,7 @@ export class FinanceData {
     for (const ymd of candidates) {
       const c: FetchOutcome = await this.client.count(DATASETS.QWGJK.code, { fyr, exe_ymd: ymd, laf_cd: lafCd });
       if (c.kind === "ok") return { kind: "ok", ymd };
-      if (c.kind === "unavailable") return { kind: "unavailable", reason: c.reason };
+      if (c.kind === "unavailable") return c;
       lastReason = `${ymd} 기준 자료 없음`;
     }
     return {

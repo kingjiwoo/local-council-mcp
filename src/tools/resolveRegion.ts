@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { Region } from "../regions/types.js";
 import type { ServerDeps } from "../mcp-server.js";
+import { text } from "./common.js";
 
 export function registerResolveRegion(server: McpServer, deps: ServerDeps): void {
   server.registerTool(
@@ -77,8 +78,4 @@ function peerRow(r: Region, ratio: number): string {
 
 function fmtPop(n: number): string {
   return `${n.toLocaleString("ko-KR")}명`;
-}
-
-function text(t: string, isError = false) {
-  return { content: [{ type: "text" as const, text: t }], ...(isError ? { isError: true } : {}) };
 }

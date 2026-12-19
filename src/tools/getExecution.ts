@@ -6,7 +6,7 @@ import { estimateCarry, execRate, largestUnspent, lowestRate, lowStreaks, unspen
 import { DATASETS } from "../lofin/datasets.js";
 import { DATA_LIMITS, formatEok, formatPct, formatYmd, sourceLine, table, UNAVAILABLE_PREFIX } from "../format.js";
 import type { ServerDeps } from "../mcp-server.js";
-import { committeeScope, pickRegion, text } from "./common.js";
+import { committeeScope, noYearData, pickRegion, text } from "./common.js";
 import { deptLine, filterInputs, toFilter } from "./getBudget.js";
 
 export const EXECUTION_LIMITS =
@@ -63,10 +63,7 @@ export function registerGetExecution(server: McpServer, deps: ServerDeps): void 
         year + 1 <= current ? deps.finance.year(region.lafCd, year + 1) : Promise.resolve(undefined),
       ]);
       const cur = datas.at(-1)!;
-      if (cur.kind !== "ok") {
-        const head = cur.kind === "unavailable" ? UNAVAILABLE_PREFIX : "해당 데이터 없음";
-        return text(`${head}: ${region.name} ${year}년 집행 실적. ${cur.reason}`, cur.kind === "unavailable");
-      }
+      if (cur.kind !== "ok") return noYearData(`${region.name} ${year}년 집행 실적`, cur);
       const rows = applyFilter(cur.rows, filter);
       const dl = deptLine(filter, rows);
       const out: string[] = [];

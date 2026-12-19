@@ -11,7 +11,7 @@ import {
 } from "../law/committee.js";
 import type { ServerDeps } from "../mcp-server.js";
 import type { Region } from "../regions/types.js";
-import { pickRegion, text } from "./common.js";
+import { pickRegion, text, unconfirmed } from "./common.js";
 
 const LAW_SOURCE = "국가법령정보센터 자치법규";
 const MAX_ARTICLE = 4000;
@@ -131,7 +131,7 @@ export function registerGetCommitteeScope(server: McpServer, deps: ServerDeps): 
       // 1단계: 의회 자치법규에서 소관 조문
       const r = await findJurisdiction(deps.law, region);
       if (r.kind === "unavailable") {
-        return text([`${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${council} 상임위 소관. ${r.reason}.`, FALLBACK].join("\n"));
+        return text([unconfirmed(`${council} 상임위 소관`, r), FALLBACK].join("\n"));
       }
       if (r.kind === "not_found") {
         const checked = r.checked.map((c) => `「${c.name}」`).join(", ");

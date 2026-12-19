@@ -1,10 +1,23 @@
 import type { RegionIndex } from "../regions/index.js";
 import type { Region } from "../regions/types.js";
+import type { Unavailable } from "../outcome.js";
+import { EMPTY_PREFIX, UNAVAILABLE_PREFIX } from "../format.js";
 
 export type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
 
 export function text(t: string, isError = false): ToolResult {
   return { content: [{ type: "text", text: t }], ...(isError ? { isError: true } : {}) };
+}
+
+/** 자료를 받지 못했을 때(법령정보센터). "없다"고 단정하지 않게 [UNCONFIRMED]를 붙인다. */
+export function unconfirmed(subject: string, u: Unavailable): string {
+  return `${UNAVAILABLE_PREFIX} [UNCONFIRMED]: ${subject}. ${u.reason}.`;
+}
+
+/** 지방재정365 한 해 자료가 없거나 받지 못했을 때 */
+export function noYearData(subject: string, d: { kind: "empty"; reason: string } | Unavailable): ToolResult {
+  const head = d.kind === "unavailable" ? UNAVAILABLE_PREFIX : EMPTY_PREFIX;
+  return text(`${head}: ${subject}. ${d.reason}`, d.kind === "unavailable");
 }
 
 /** 자치단체를 하나로 정한다. 못 정하면 사용자에게 보여줄 안내를 돌려준다. */

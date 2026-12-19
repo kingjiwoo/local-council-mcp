@@ -7,6 +7,7 @@
  */
 import type { Region } from "../regions/types.js";
 import type { LawClient, LawOutcome, OrdinArticle, OrdinItem, OrdinText } from "./client.js";
+import type { Unavailable } from "../outcome.js";
 import { isOrgOf, lawOrgCode, lawOrgNames } from "./orgs.js";
 
 const squash = (s: string) => s.replace(/\s+/g, "");
@@ -119,7 +120,7 @@ export async function findJurisdiction(
 ): Promise<
   | { kind: "ok"; value: ScopeFound }
   | { kind: "not_found"; query: string; checked: CouncilCandidate[]; complete: boolean }
-  | { kind: "unavailable"; reason: string; code?: string }
+  | Unavailable
 > {
   const found = await findCouncilOrdinances(law, region);
   if (found.kind === "unavailable") return found;
